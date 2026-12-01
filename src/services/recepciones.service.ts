@@ -6,55 +6,61 @@ import type { CreateRecepcionDTO, GetRecepcionesParams, Recepcion, RecepcionDeta
 export const RECEPCIONES_COLLECTION = "recepciones";
 export const DETALLES_COLLECTION = "recepcion_detalles";
 
+const MAX_FOLIO_ATTEMPTS = 5;
+
 /**
  * Generates the next folio in format REC-LU{YY}-{XXX}
- * Example: REC-LU26-001
+ * Example: REC-LU26-001, ..., REC-LU26-1000, ..., REC-LU26-100000
+ * The number restarts at 001 every year.
  */
-async function generateNextFolio(): Promise<{ folio: string; correlativo: number }> {
-  const today = new Date();
-  const yearShort = format(today, "yy"); // "26"
-  const prefix = `REC-LU${yearShort}`;
+async function generateNextFolio(): Promise<string> {
+  const prefix = `REC-LU${format(new Date(), "yy")}`;
 
-  let nextCorrelativo = 1;
+  // Sorting by folio compares text ("999" > "1000"), so we take the latest created
+  // receptions and compare their numbers numerically.
+  // Errors are not caught: guessing a number would create a duplicate folio.
+  const latest = await pb.collection(RECEPCIONES_COLLECTION).getList<Recepcion>(1, 200, {
+    sort: "-created",
+    filter: `folio ~ '${prefix}-'`,
+    fields: "folio",
+  });
 
-  // Get the last reception of the current year (based on folio prefix)
-  // We sort by folio to get the last one created (lexicographically).
-  try {
-    const lastItems = await pb.collection(RECEPCIONES_COLLECTION).getList<Recepcion>(1, 1, {
-      sort: "-folio",
-      filter: `folio ~ '${prefix}-'`,
-    });
+  const lastNumber = latest.items.reduce((max, { folio }) => {
+    const number = Number.parseInt(folio.slice(folio.lastIndexOf("-") + 1), 10);
+    return number > max ? number : max;
+  }, 0);
 
-    if (lastItems.items.length > 0) {
-      const lastFolio = lastItems.items[0].folio;
-      // Parse correlativo from folio: REC-LU26-001 -> 001
-      const parts = lastFolio.split("-");
-      if (parts.length > 0) {
-        const lastNum = parseInt(parts[parts.length - 1], 10);
-        if (!Number.isNaN(lastNum)) {
-          nextCorrelativo = lastNum + 1;
-        }
+  return `${prefix}-${String(lastNumber + 1).padStart(3, "0")}`;
+}
+
+/**
+ * Creates the header with a new folio. If another user took that folio first, the
+ * unique index on `recepciones.folio` rejects it and we retry with the next one.
+ */
+async function createWithUniqueFolio(formData: FormData): Promise<Recepcion> {
+  for (let attempt = 1; ; attempt++) {
+    formData.set("folio", await generateNextFolio());
+
+    try {
+      return await pb.collection(RECEPCIONES_COLLECTION).create<Recepcion>(formData, {
+        expand: "recepcionado_por,orden_compra",
+      });
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { folio?: { code?: string } } } };
+      const isTaken = err.response?.data?.folio?.code === "validation_not_unique";
+      if (!isTaken || attempt >= MAX_FOLIO_ATTEMPTS) {
+        console.error("Validation errors:", JSON.stringify(err.response?.data, null, 2));
+        throw error;
       }
     }
-  } catch (error) {
-    console.warn("Could not fetch last folio, defaulting to 1", error);
   }
-
-  const correlativoStr = nextCorrelativo.toString().padStart(3, "0");
-  const folio = `${prefix}-${correlativoStr}`;
-
-  return { folio, correlativo: nextCorrelativo };
 }
 
 export async function createRecepcion(data: CreateRecepcionDTO) {
-  // 1. Generate Folio
-  const { folio } = await generateNextFolio();
-
-  // 2. Create Header (Recepcion)
+  // 1. Build Header (the folio is assigned when saving)
   const formData = new FormData();
   formData.append("compra", data.compra);
   if (data.orden_compra) formData.append("orden_compra", data.orden_compra);
-  formData.append("folio", folio);
 
   formData.append("estado", "Conforme");
   formData.append("fecha_recepcion", format(data.fecha_recepcion, "yyyy-MM-dd HH:mm:ss"));
@@ -70,16 +76,8 @@ export async function createRecepcion(data: CreateRecepcionDTO) {
     });
   }
 
-  const recepcion = await pb
-    .collection(RECEPCIONES_COLLECTION)
-    .create<Recepcion>(formData, {
-      expand: "recepcionado_por,orden_compra",
-    })
-    .catch((error: unknown) => {
-      const err = error as { response?: { data?: unknown } };
-      console.error("Validation errors:", JSON.stringify(err.response?.data, null, 2));
-      throw error;
-    });
+  // 2. Create Header (Recepcion)
+  const recepcion = await createWithUniqueFolio(formData);
 
   // 3. Create Details (RecepcionDetalle)
   // This could be done in parallel for speed
