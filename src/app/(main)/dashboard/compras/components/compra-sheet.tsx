@@ -11,8 +11,9 @@ import type { Compra } from "@/types/compra";
 import type { Recepcion } from "@/types/recepcion";
 import type { User } from "@/types/user";
 import { parseToLocalDate } from "@/utils/date-utils";
-import { canCreateRecepcion, canViewPresupuesto } from "@/utils/permissions";
+import { canCreateRecepcion, canViewFacturas, canViewPresupuesto } from "@/utils/permissions";
 
+import { FacturasCompraList } from "./facturas-compra-list";
 import { HistorialTimeline } from "./historial-timeline";
 import { RecepcionDialog } from "./recepcion-dialog";
 import { RecepcionesList } from "./recepciones-list";
@@ -197,6 +198,13 @@ export function CompraSheet({ compra, currentUser, linkedOcId }: CompraSheetProp
           )}
         </div>
       </div>
+
+      {/* Facturas (solo lectura) */}
+      {canViewFacturas(effectiveUser?.role) && (
+        <div className="mb-8">
+          <FacturasCompraList key={compra.id} compraId={compra.id} canEdit={false} />
+        </div>
+      )}
 
       {/* Recepciones Bodega */}
       <div className="mb-8">

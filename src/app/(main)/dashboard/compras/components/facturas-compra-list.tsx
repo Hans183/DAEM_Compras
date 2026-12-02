@@ -33,7 +33,7 @@ type FacturaFormValues = z.infer<typeof facturaSchema>;
 
 interface FacturasCompraListProps {
   compraId: string;
-  onUpdate: () => void;
+  onUpdate?: () => void;
   canEdit: boolean;
 }
 
@@ -82,7 +82,7 @@ export function FacturasCompraList({ compraId, onUpdate, canEdit }: FacturasComp
       }
       form.reset({ factura: "", monto: 0, fecha: new Date().toISOString().split("T")[0] });
       await loadFacturas();
-      onUpdate();
+      onUpdate?.();
     } catch (error) {
       console.error("Error saving factura:", error);
       toast.error("Error al guardar factura");
@@ -111,7 +111,7 @@ export function FacturasCompraList({ compraId, onUpdate, canEdit }: FacturasComp
       await deleteFactura(id);
       toast.success("Factura eliminada");
       await loadFacturas();
-      onUpdate();
+      onUpdate?.();
     } catch (error) {
       console.error("Error deleting factura:", error);
       toast.error("Error al eliminar factura");

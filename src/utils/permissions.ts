@@ -38,6 +38,14 @@ export function canViewPresupuesto(roles?: UserRole[] | null): boolean {
 }
 
 /**
+ * Verifica si un rol puede ver las facturas en la ficha de compra (solo lectura)
+ */
+export function canViewFacturas(roles?: UserRole[] | null): boolean {
+  if (!roles || !Array.isArray(roles)) return false;
+  return roles.includes("Encargado compras") || roles.includes("Comprador");
+}
+
+/**
  * Verifica si un rol puede editar una compra
  */
 export function canEditCompra(roles: UserRole[], compra?: Compra): boolean {
