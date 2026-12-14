@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 
 import { ArrowDown, ArrowUp, ArrowUpDown, FileSpreadsheet, Info, Settings2 } from "lucide-react";
-import * as XLSX from "xlsx";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -214,7 +213,8 @@ export function ProyeccionSepTable({
     return sortDirection === "asc" ? <ArrowUp className="ml-2 h-3 w-3" /> : <ArrowDown className="ml-2 h-3 w-3" />;
   };
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
+    const XLSX = await import("xlsx");
     const exportData = sortedData.map((row) => ({
       Establecimiento: row.nombre,
       Presupuesto: row.presupuesto,

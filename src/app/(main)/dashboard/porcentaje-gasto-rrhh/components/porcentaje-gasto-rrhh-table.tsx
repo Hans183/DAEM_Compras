@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 
 import { ArrowDown, ArrowUp, ArrowUpDown, FileSpreadsheet } from "lucide-react";
-import * as XLSX from "xlsx";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -74,7 +73,8 @@ export function PorcentajeGastoRrhhTable({
     return tableData.filter((item) => item.nombre.toLowerCase().includes(lowerSearch));
   }, [tableData, search]);
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
+    const XLSX = await import("xlsx");
     const exportData = filteredData.map((row) => ({
       Establecimiento: row.nombre,
       "Gasto RRHH": row.rrhh,
