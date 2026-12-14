@@ -39,11 +39,14 @@ def main(source: str, target: str) -> None:
                 current.append(index)
         collection["indexes"] = current
 
+    # Si la vista ya existe se conserva lo que PocketBase le agregó, para no marcarla como cambiada
+    existing = next((c for c in collections if c["name"] == VIEW), {})
     view = {
-        "id": "pbc_compras_resumen",
+        **existing,
+        "id": existing.get("id", "pbc_compras_resumen"),
         "name": VIEW,
         "type": "view",
-        "viewQuery": (HERE / f"{VIEW}.sql").read_text(encoding="utf-8").strip(),
+        "viewQuery": existing.get("viewQuery") or (HERE / f"{VIEW}.sql").read_text(encoding="utf-8").strip(),
         "listRule": AUTH,
         "viewRule": AUTH,
         "createRule": None,
