@@ -7,6 +7,7 @@ import { APP_CONFIG } from "@/config/app-config";
 import { AuthProvider } from "@/contexts/auth-context";
 import { fontVars } from "@/lib/fonts/registry";
 import { PREFERENCE_DEFAULTS } from "@/lib/preferences/preferences-config";
+import { QueryProvider } from "@/lib/query/provider";
 import { ThemeBootScript } from "@/scripts/theme-boot";
 import { PreferencesStoreProvider } from "@/stores/preferences/preferences-provider";
 
@@ -44,10 +45,12 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           navbarStyle={navbar_style}
           font={font}
         >
-          <AuthProvider>
-            {children}
-            <Toaster />
-          </AuthProvider>
+          <QueryProvider>
+            <AuthProvider>
+              {children}
+              <Toaster />
+            </AuthProvider>
+          </QueryProvider>
         </PreferencesStoreProvider>
       </body>
     </html>
