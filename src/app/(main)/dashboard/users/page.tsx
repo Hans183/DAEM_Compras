@@ -17,10 +17,12 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
+import { UpdatingIndicator } from "@/components/updating-indicator";
 import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePageFor } from "@/hooks/use-page-for";
 import { queryOf } from "@/lib/query/collections";
+import { isUpdating } from "@/lib/query/is-updating";
 import { getUsers } from "@/services/users.service";
 
 import { UserDialog } from "./components/user-dialog";
@@ -36,6 +38,7 @@ export default function UsersPage() {
   const {
     data,
     isPending: isLoading,
+    isFetching,
     error,
   } = useQuery({
     ...queryOf("users", params),
@@ -70,6 +73,8 @@ export default function UsersPage() {
           />
         </div>
       </div>
+
+      <UpdatingIndicator show={isUpdating({ isFetching, isPending: isLoading })} />
 
       {isLoading ? (
         <TableSkeleton columns={6} />

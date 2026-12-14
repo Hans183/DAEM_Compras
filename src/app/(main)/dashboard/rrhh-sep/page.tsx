@@ -17,11 +17,14 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { UpdatingIndicator } from "@/components/updating-indicator";
 import { useRequirentes } from "@/hooks/queries/use-catalogs";
 import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { usePageFor } from "@/hooks/use-page-for";
+import { effectiveSchool } from "@/lib/effective-school";
 import { queryOf } from "@/lib/query/collections";
+import { isUpdating } from "@/lib/query/is-updating";
 import { getRrhhSepList } from "@/services/rrhh-sep.service";
 import { MONTHS } from "@/types/rrhh-sep";
 
@@ -29,7 +32,7 @@ import { RrhhSepDialog } from "./components/rrhh-sep-dialog";
 import { RrhhSepTable } from "./components/rrhh-sep-table";
 
 export default function RrhhSepPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
   const isObservador = user?.role.includes("Observador");
@@ -37,9 +40,10 @@ export default function RrhhSepPage() {
   // Filter states - Default to current month and year
   const [selectedMonth, setSelectedMonth] = useState<string>(MONTHS[new Date().getMonth()]);
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
-  const [selectedSchool, setSelectedSchool] = useState<string>(isObservador ? user?.dependencia || "" : "");
+  const [selectedSchool, setSelectedSchool] = useState<string>("");
+  const schoolId = effectiveSchool(user, selectedSchool);
 
-  const [page, setPage] = usePageFor(`${selectedMonth}|${selectedYear}|${selectedSchool}`);
+  const [page, setPage] = usePageFor(`${selectedMonth}|${selectedYear}|${schoolId}`);
   const { data: schoolsData } = useRequirentes({ perPage: 200, sort: "nombre", sep_filter: true });
   const schools = schoolsData?.items ?? [];
 
@@ -49,15 +53,17 @@ export default function RrhhSepPage() {
     sort: "-created",
     mes_filter: selectedMonth === "all" ? undefined : selectedMonth,
     anio_filter: selectedYear || undefined,
-    escuelas_filter: selectedSchool === "all" ? undefined : selectedSchool,
+    escuelas_filter: schoolId === "all" ? undefined : schoolId,
   };
   const {
     data,
     isPending: loading,
+    isFetching,
     error,
   } = useQuery({
     ...queryOf("rrhh-sep", params),
     queryFn: () => getRrhhSepList(params),
+    enabled: !authLoading,
     placeholderData: keepPreviousData,
   });
   useLoadErrorToast(error, "Error al cargar los registros de RRHH SEP");
@@ -131,6 +137,8 @@ export default function RrhhSepPage() {
           </div>
         )}
       </div>
+
+      <UpdatingIndicator show={isUpdating({ isFetching, isPending: loading })} />
 
       {loading ? (
         <TableSkeleton columns={6} />

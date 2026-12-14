@@ -10,7 +10,6 @@ import {
   ChevronUp,
   Clock,
   DollarSign,
-  Loader2,
   ShoppingCart,
   TrendingUp,
 } from "lucide-react";
@@ -20,8 +19,10 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { UpdatingIndicator } from "@/components/updating-indicator";
 import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
 import { queryOf } from "@/lib/query/collections";
+import { isUpdating } from "@/lib/query/is-updating";
 import { getDashboardStats, STAGNATION_DAYS } from "@/services/dashboard.service";
 
 import { BuyersWorkloadChart } from "../_components/charts/buyers-workload-chart";
@@ -45,6 +46,7 @@ export default function DashboardPage() {
   const {
     data: stats,
     isPending: loading,
+    isFetching,
     error,
   } = useQuery({
     ...queryOf("dashboard", year),
@@ -69,12 +71,7 @@ export default function DashboardPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <h1 className="font-bold text-3xl tracking-tight">Dashboard General</h1>
-          {loading && (
-            <span className="inline-flex items-center gap-1 text-muted-foreground text-xs">
-              <Loader2 className="h-3 w-3 animate-spin" />
-              Actualizando...
-            </span>
-          )}
+          <UpdatingIndicator show={isUpdating({ isFetching, isPending: loading })} />
         </div>
         <div className="flex items-center gap-2">
           <CalendarIcon className="h-4 w-4 text-muted-foreground" />

@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/pagination";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { UpdatingIndicator } from "@/components/updating-indicator";
 import { useRequirentes } from "@/hooks/queries/use-catalogs";
 import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
 import { useAuth } from "@/hooks/use-auth";
@@ -36,7 +37,7 @@ import { AccionesPdfReport } from "./components/acciones-pdf-report";
 import { AccionesTable } from "./components/acciones-table";
 
 export default function AccionesPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
@@ -69,11 +70,13 @@ export default function AccionesPage() {
   const accionesQuery = useQuery({
     ...queryOf("acciones", "lista", params),
     queryFn: () => getAcciones(params),
+    enabled: !authLoading,
     placeholderData: keepPreviousData,
   });
   // Solo compras con acción vinculada. Va aparte para no repetirla al paginar o buscar acciones
   const comprasQuery = useQuery({
     ...queryOf("acciones", "uso", establishmentId),
+    enabled: !authLoading,
     queryFn: () =>
       getCompras({
         perPage: 1000,
@@ -280,6 +283,8 @@ export default function AccionesPage() {
           </Button>
         )}
       </div>
+
+      <UpdatingIndicator show={!loading && (accionesQuery.isFetching || comprasQuery.isFetching)} />
 
       {loading ? (
         <TableSkeleton columns={8} />

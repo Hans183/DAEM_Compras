@@ -22,6 +22,7 @@ import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
 import { queryOf } from "@/lib/query/collections";
 import { removeOptimistically } from "@/lib/query/optimistic";
 import { timeoutMessage } from "@/lib/requests/timeouts";
+import { singleFlight } from "@/lib/single-flight";
 import { cn } from "@/lib/utils";
 import { getHolidays, type Holiday } from "@/services/holidays.service";
 import {
@@ -172,7 +173,7 @@ export function OrdenesCompraList({ compraId, onUpdate, canEdit }: OrdenesCompra
 
   const queryClient = useQueryClient();
 
-  const handleDelete = async (id: string) => {
+  const deleteRow = async (id: string) => {
     try {
       await removeOptimistically(queryClient, "ordenes", id, () => deleteOrdenCompra(id));
       toast.success("Orden de compra eliminada");
@@ -183,6 +184,19 @@ export function OrdenesCompraList({ compraId, onUpdate, canEdit }: OrdenesCompra
       toast.error(timeoutMessage(error, { write: true }) ?? (err.message || "Error al eliminar orden de compra"));
     }
   };
+
+  // Al quitar la fila al instante, el segundo clic de un doble clic caería en la papelera de la siguiente
+  const [deleteOnce] = useState(singleFlight);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const handleDelete = (id: string) =>
+    deleteOnce(async () => {
+      setIsDeleting(true);
+      try {
+        await deleteRow(id);
+      } finally {
+        setIsDeleting(false);
+      }
+    });
 
   const totalValor = ordenes.reduce((sum, item) => sum + item.oc_valor, 0);
 
@@ -265,6 +279,7 @@ export function OrdenesCompraList({ compraId, onUpdate, canEdit }: OrdenesCompra
                         variant="ghost"
                         size="icon"
                         className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        disabled={isDeleting}
                         onClick={() => handleDelete(oc.id)}
                         title="Eliminar"
                       >

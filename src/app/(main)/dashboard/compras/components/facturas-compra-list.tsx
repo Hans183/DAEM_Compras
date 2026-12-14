@@ -19,6 +19,7 @@ import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
 import { queryOf } from "@/lib/query/collections";
 import { removeOptimistically } from "@/lib/query/optimistic";
 import { timeoutMessage } from "@/lib/requests/timeouts";
+import { singleFlight } from "@/lib/single-flight";
 import {
   createFactura,
   deleteFactura,
@@ -105,7 +106,7 @@ export function FacturasCompraList({ compraId, onUpdate, canEdit }: FacturasComp
 
   const queryClient = useQueryClient();
 
-  const handleDelete = async (id: string) => {
+  const deleteRow = async (id: string) => {
     try {
       await removeOptimistically(queryClient, "facturas", id, () => deleteFactura(id));
       toast.success("Factura eliminada");
@@ -115,6 +116,19 @@ export function FacturasCompraList({ compraId, onUpdate, canEdit }: FacturasComp
       toast.error(timeoutMessage(error, { write: true }) ?? "Error al eliminar factura");
     }
   };
+
+  // Al quitar la fila al instante, el segundo clic de un doble clic caería en la papelera de la siguiente
+  const [deleteOnce] = useState(singleFlight);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const handleDelete = (id: string) =>
+    deleteOnce(async () => {
+      setIsDeleting(true);
+      try {
+        await deleteRow(id);
+      } finally {
+        setIsDeleting(false);
+      }
+    });
 
   const totalMonto = facturas.reduce((sum, f) => sum + f.monto, 0);
 
@@ -190,6 +204,7 @@ export function FacturasCompraList({ compraId, onUpdate, canEdit }: FacturasComp
                         variant="ghost"
                         size="icon"
                         className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        disabled={isDeleting}
                         onClick={() => handleDelete(f.id)}
                         title="Eliminar"
                       >

@@ -22,27 +22,28 @@ import {
 } from "@/components/ui/pagination";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { UpdatingIndicator } from "@/components/updating-indicator";
 import { useRequirentes, useSubvenciones } from "@/hooks/queries/use-catalogs";
 import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePageFor } from "@/hooks/use-page-for";
+import { effectiveSchool } from "@/lib/effective-school";
 import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.client";
 import { queryOf } from "@/lib/query/collections";
+import { isUpdating } from "@/lib/query/is-updating";
 import { getCompras } from "@/services/compras.service";
 
 import { ComprasSepTable } from "./components/compras-sep-table";
 
 export default function ComprasSepPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const searchParams = useSearchParams();
   const search = searchParams.get("search") || "";
 
   // States for filters
   const isObservador = user?.role.includes("Observador");
-  const [selectedEstablecimientoId, setSelectedEstablecimientoId] = useState<string>(
-    isObservador ? user?.dependencia || "all" : "all",
-  );
+  const [selectedEstablecimientoId, setSelectedEstablecimientoId] = useState<string>("all");
   const [ordinarioSearch, setOrdinarioSearch] = useState<string>("");
   // States for column visibility
   const [showOC, setShowOC] = useState(true);
@@ -94,9 +95,10 @@ export default function ComprasSepPage() {
   const { data: establecimientosData } = useRequirentes({ perPage: 100, sort: "nombre", sep_filter: true });
   const establecimientos = establecimientosData?.items ?? [];
 
+  const schoolId = effectiveSchool(user, selectedEstablecimientoId);
   const debouncedOrdinarioSearch = useDebouncedValue(ordinarioSearch, 350);
   const activeSearch = debouncedOrdinarioSearch || search;
-  const [page, setPage] = usePageFor(`${activeSearch}|${selectedEstablecimientoId}`);
+  const [page, setPage] = usePageFor(`${activeSearch}|${schoolId}`);
 
   const params = {
     page,
@@ -104,17 +106,18 @@ export default function ComprasSepPage() {
     sort: "-created",
     subvencion_filter: sepSubvencionId,
     search: activeSearch,
-    unidad_requirente_id: selectedEstablecimientoId === "all" ? undefined : selectedEstablecimientoId,
+    unidad_requirente_id: schoolId === "all" ? undefined : schoolId,
     expand: "unidad_requirente,ordenes_compra(compra),facturas(compra)",
   };
   const {
     data,
     isFetching: loading,
     error: loadError,
+    isPending,
   } = useQuery({
     ...queryOf("compras", params),
     queryFn: () => getCompras(params),
-    enabled: !!sepSubvencionId,
+    enabled: !authLoading && !!sepSubvencionId,
     placeholderData: keepPreviousData,
   });
   useLoadErrorToast(loadError, "Error al cargar compras");
@@ -231,6 +234,8 @@ export default function ComprasSepPage() {
           </div>
         </div>
       </div>
+
+      <UpdatingIndicator show={isUpdating({ isFetching: loading, isPending })} />
 
       {loading && !data ? (
         <TableSkeleton columns={8} />

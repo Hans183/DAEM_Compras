@@ -16,10 +16,12 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
+import { UpdatingIndicator } from "@/components/updating-indicator";
 import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePageFor } from "@/hooks/use-page-for";
 import { queryOf } from "@/lib/query/collections";
+import { isUpdating } from "@/lib/query/is-updating";
 import { getRequirentes } from "@/services/requirentes.service";
 
 import { RequirenteDialog } from "./components/requirente-dialog";
@@ -35,6 +37,7 @@ export default function RequirentesPage() {
   const {
     data: requirentesData,
     isPending: loading,
+    isFetching,
     error,
   } = useQuery({
     ...queryOf("requirentes", params),
@@ -67,6 +70,8 @@ export default function RequirentesPage() {
           />
         </div>
       </div>
+
+      <UpdatingIndicator show={isUpdating({ isFetching, isPending: loading })} />
 
       {loading ? (
         <TableSkeleton columns={5} />
