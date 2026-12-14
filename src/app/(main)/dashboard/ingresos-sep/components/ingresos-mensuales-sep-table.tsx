@@ -1,11 +1,13 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronsUpDown, ChevronUp, Edit, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { removeOptimistically } from "@/lib/query/optimistic";
 import { timeoutMessage } from "@/lib/requests/timeouts";
 import { formatCurrency } from "@/lib/utils";
 import { deleteIngresoMensualSep } from "@/services/ingresos-mensuales-sep.service";
@@ -28,11 +30,13 @@ export function IngresosMensualesSepTable({
   onSort,
   isReadOnly,
 }: IngresosMensualesSepTableProps) {
+  const queryClient = useQueryClient();
+
   const handleDelete = async (id: string) => {
     if (!confirm("¿Está seguro de eliminar este registro?")) return;
 
     try {
-      await deleteIngresoMensualSep(id);
+      await removeOptimistically(queryClient, "ingresos-sep", id, () => deleteIngresoMensualSep(id));
       toast.success("Ingreso eliminado correctamente");
       onRefresh?.();
     } catch (error) {

@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
 import { queryOf } from "@/lib/query/collections";
+import { removeOptimistically } from "@/lib/query/optimistic";
 import { timeoutMessage } from "@/lib/requests/timeouts";
 import {
   createFactura,
@@ -43,7 +44,6 @@ interface FacturasCompraListProps {
 
 export function FacturasCompraList({ compraId, onUpdate, canEdit }: FacturasCompraListProps) {
   const [isSaving, setIsSaving] = useState(false);
-  const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [editingFactura, setEditingFactura] = useState<Factura | null>(null);
 
   const form = useForm<FacturaFormValues>({
@@ -102,18 +102,16 @@ export function FacturasCompraList({ compraId, onUpdate, canEdit }: FacturasComp
     form.reset({ factura: "", monto: 0, fecha: new Date().toISOString().split("T")[0] });
   };
 
+  const queryClient = useQueryClient();
+
   const handleDelete = async (id: string) => {
-    setIsDeleting(id);
     try {
-      await deleteFactura(id);
+      await removeOptimistically(queryClient, "facturas", id, () => deleteFactura(id));
       toast.success("Factura eliminada");
-      await reload();
       onUpdate?.();
     } catch (error) {
       console.error("Error deleting factura:", error);
       toast.error(timeoutMessage(error, { write: true }) ?? "Error al eliminar factura");
-    } finally {
-      setIsDeleting(null);
     }
   };
 
@@ -195,15 +193,10 @@ export function FacturasCompraList({ compraId, onUpdate, canEdit }: FacturasComp
                         variant="ghost"
                         size="icon"
                         className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        disabled={isDeleting === f.id}
                         onClick={() => handleDelete(f.id)}
                         title="Eliminar"
                       >
-                        {isDeleting === f.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-4 w-4" />
-                        )}
+                        <Trash2 className="h-4 w-4" />
                       </Button>
                     </TableCell>
                   )}

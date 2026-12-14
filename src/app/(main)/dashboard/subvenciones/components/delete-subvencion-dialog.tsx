@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import {
@@ -14,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { removeOptimistically } from "@/lib/query/optimistic";
 import { timeoutMessage } from "@/lib/requests/timeouts";
 import { deleteSubvencion } from "@/services/subvenciones.service";
 import type { Subvencion } from "@/types/subvencion";
@@ -26,21 +26,18 @@ interface DeleteSubvencionDialogProps {
 }
 
 export function DeleteSubvencionDialog({ subvencion, open, onOpenChange, onSuccess }: DeleteSubvencionDialogProps) {
-  const [isDeleting, setIsDeleting] = useState(false);
+  const queryClient = useQueryClient();
 
   const handleDelete = async () => {
-    setIsDeleting(true);
-
+    // La fila sale de la pantalla y el diálogo se cierra sin esperar al servidor
+    onSuccess();
     try {
-      await deleteSubvencion(subvencion.id);
+      await removeOptimistically(queryClient, "subvenciones", subvencion.id, () => deleteSubvencion(subvencion.id));
       toast.success("Subvención eliminada exitosamente");
-      onSuccess();
     } catch (error) {
       const err = error as { message?: string };
       console.error("Error deleting subvencion:", err);
       toast.error(timeoutMessage(error, { write: true }) ?? (err.message || "Error al eliminar subvención"));
-    } finally {
-      setIsDeleting(false);
     }
   };
 
@@ -55,13 +52,12 @@ export function DeleteSubvencionDialog({ subvencion, open, onOpenChange, onSucce
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel>
+          <AlertDialogCancel>Cancelar</AlertDialogCancel>
           <AlertDialogAction
             onClick={handleDelete}
-            disabled={isDeleting}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
-            {isDeleting ? "Eliminando..." : "Eliminar Subvención"}
+            Eliminar Subvención
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

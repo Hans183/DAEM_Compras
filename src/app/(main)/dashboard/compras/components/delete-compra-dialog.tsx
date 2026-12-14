@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import {
@@ -14,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { removeOptimistically } from "@/lib/query/optimistic";
 import { timeoutMessage } from "@/lib/requests/timeouts";
 import { deleteCompra } from "@/services/compras.service";
 import type { Compra } from "@/types/compra";
@@ -26,19 +26,17 @@ interface DeleteCompraDialogProps {
 }
 
 export function DeleteCompraDialog({ compra, open, onOpenChange, onSuccess }: DeleteCompraDialogProps) {
-  const [isDeleting, setIsDeleting] = useState(false);
+  const queryClient = useQueryClient();
 
   const handleDelete = async () => {
-    setIsDeleting(true);
+    // La fila sale de la pantalla y el diálogo se cierra sin esperar al servidor
+    onSuccess();
     try {
-      await deleteCompra(compra.id);
+      await removeOptimistically(queryClient, "compras", compra.id, () => deleteCompra(compra.id));
       toast.success("Compra eliminada exitosamente");
-      onSuccess();
     } catch (error) {
       console.error("Error deleting compra:", error);
       toast.error(timeoutMessage(error, { write: true }) ?? "Error al eliminar la compra");
-    } finally {
-      setIsDeleting(false);
     }
   };
 
@@ -56,13 +54,12 @@ export function DeleteCompraDialog({ compra, open, onOpenChange, onSuccess }: De
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel>
+          <AlertDialogCancel>Cancelar</AlertDialogCancel>
           <AlertDialogAction
             onClick={handleDelete}
-            disabled={isDeleting}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
-            {isDeleting ? "Eliminando..." : "Eliminar"}
+            Eliminar
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

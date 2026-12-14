@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import dynamic from "next/dynamic";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, Edit } from "lucide-react";
 import { toast } from "sonner";
 
@@ -14,6 +14,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { queryOf } from "@/lib/query/collections";
+import { patchOptimistically } from "@/lib/query/optimistic";
 import { timeoutMessage } from "@/lib/requests/timeouts";
 import { cn } from "@/lib/utils";
 import { getAcciones } from "@/services/acciones.service";
@@ -42,9 +43,13 @@ export function ComprasSepTable({ data, onDataChanged, showOC = true, showFactur
   });
   const acciones = accionesData?.items ?? [];
 
+  const queryClient = useQueryClient();
+
   const handleActionChange = async (compraId: string, actionId: string) => {
     try {
-      await updateCompra(compraId, { accion: actionId });
+      await patchOptimistically(queryClient, "compras", compraId, { accion: actionId }, () =>
+        updateCompra(compraId, { accion: actionId }),
+      );
       toast.success("Acción asignada correctamente");
       onDataChanged?.();
     } catch (error) {

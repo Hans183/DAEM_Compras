@@ -1,8 +1,6 @@
 "use client";
 
-import { useState } from "react";
-
-import { Loader2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import {
@@ -15,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { removeOptimistically } from "@/lib/query/optimistic";
 import { timeoutMessage } from "@/lib/requests/timeouts";
 import { deleteAccion } from "@/services/acciones.service";
 import type { Accion } from "@/types/accion";
@@ -27,22 +26,19 @@ interface DeleteAccionDialogProps {
 }
 
 export function DeleteAccionDialog({ open, onOpenChange, onSuccess, accion }: DeleteAccionDialogProps) {
-  const [isDeleting, setIsDeleting] = useState(false);
+  const queryClient = useQueryClient();
 
   const handleDelete = async () => {
     if (!accion) return;
 
-    setIsDeleting(true);
+    // La fila sale de la pantalla y el diálogo se cierra sin esperar al servidor
+    onSuccess();
     try {
-      await deleteAccion(accion.id);
+      await removeOptimistically(queryClient, "acciones", accion.id, () => deleteAccion(accion.id));
       toast.success("Acción eliminada correctamente");
-      onSuccess();
-      onOpenChange(false);
     } catch (error) {
       console.error("Error deleting accion:", error);
       toast.error(timeoutMessage(error, { write: true }) ?? "Error al eliminar la acción");
-    } finally {
-      setIsDeleting(false);
     }
   };
 
@@ -56,17 +52,12 @@ export function DeleteAccionDialog({ open, onOpenChange, onSuccess, accion }: De
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel>
+          <AlertDialogCancel>Cancelar</AlertDialogCancel>
           <AlertDialogAction
-            onClick={(e) => {
-              e.preventDefault();
-              handleDelete();
-            }}
-            disabled={isDeleting}
+            onClick={handleDelete}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
-            {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {isDeleting ? "Eliminando..." : "Eliminar"}
+            Eliminar
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

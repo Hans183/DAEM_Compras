@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { CalendarIcon, ExternalLink, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -19,6 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
 import { queryOf } from "@/lib/query/collections";
+import { removeOptimistically } from "@/lib/query/optimistic";
 import { timeoutMessage } from "@/lib/requests/timeouts";
 import { cn } from "@/lib/utils";
 import { getHolidays, type Holiday } from "@/services/holidays.service";
@@ -53,7 +54,6 @@ interface OrdenesCompraListProps {
 
 export function OrdenesCompraList({ compraId, onUpdate, canEdit }: OrdenesCompraListProps) {
   const [isCreating, setIsCreating] = useState(false);
-  const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [holidays, setHolidays] = useState<Holiday[]>([]);
 
   const [editingOc, setEditingOc] = useState<OrdenCompra | null>(null);
@@ -169,19 +169,17 @@ export function OrdenesCompraList({ compraId, onUpdate, canEdit }: OrdenesCompra
     });
   };
 
+  const queryClient = useQueryClient();
+
   const handleDelete = async (id: string) => {
-    setIsDeleting(id);
     try {
-      await deleteOrdenCompra(id);
+      await removeOptimistically(queryClient, "ordenes", id, () => deleteOrdenCompra(id));
       toast.success("Orden de compra eliminada");
-      await reload();
       onUpdate();
     } catch (error) {
       const err = error as { message?: string };
       console.error("Error deleting orden de compra:", err);
       toast.error(timeoutMessage(error, { write: true }) ?? (err.message || "Error al eliminar orden de compra"));
-    } finally {
-      setIsDeleting(null);
     }
   };
 
@@ -270,15 +268,10 @@ export function OrdenesCompraList({ compraId, onUpdate, canEdit }: OrdenesCompra
                         variant="ghost"
                         size="icon"
                         className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        disabled={isDeleting === oc.id}
                         onClick={() => handleDelete(oc.id)}
                         title="Eliminar"
                       >
-                        {isDeleting === oc.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-4 w-4" />
-                        )}
+                        <Trash2 className="h-4 w-4" />
                       </Button>
                     </TableCell>
                   )}

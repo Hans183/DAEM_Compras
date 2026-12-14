@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import {
@@ -14,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { removeOptimistically } from "@/lib/query/optimistic";
 import { timeoutMessage } from "@/lib/requests/timeouts";
 import { deleteRrhhSep } from "@/services/rrhh-sep.service";
 import type { RrhhSep } from "@/types/rrhh-sep";
@@ -26,20 +26,17 @@ interface DeleteRrhhSepDialogProps {
 }
 
 export function DeleteRrhhSepDialog({ open, onOpenChange, record, onSuccess }: DeleteRrhhSepDialogProps) {
-  const [isDeleting, setIsDeleting] = useState(false);
+  const queryClient = useQueryClient();
 
   const handleDelete = async () => {
-    setIsDeleting(true);
+    // La fila sale de la pantalla y el diálogo se cierra sin esperar al servidor
+    onSuccess();
     try {
-      await deleteRrhhSep(record.id);
+      await removeOptimistically(queryClient, "rrhh-sep", record.id, () => deleteRrhhSep(record.id));
       toast.success("Registro eliminado correctamente");
-      onSuccess();
-      onOpenChange(false);
     } catch (error) {
       console.error(error);
       toast.error(timeoutMessage(error, { write: true }) ?? "Error al eliminar el registro");
-    } finally {
-      setIsDeleting(false);
     }
   };
 
@@ -55,16 +52,12 @@ export function DeleteRrhhSepDialog({ open, onOpenChange, record, onSuccess }: D
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel>
+          <AlertDialogCancel>Cancelar</AlertDialogCancel>
           <AlertDialogAction
-            onClick={(e) => {
-              e.preventDefault();
-              handleDelete();
-            }}
-            disabled={isDeleting}
+            onClick={handleDelete}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
-            {isDeleting ? "Eliminando..." : "Eliminar"}
+            Eliminar
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

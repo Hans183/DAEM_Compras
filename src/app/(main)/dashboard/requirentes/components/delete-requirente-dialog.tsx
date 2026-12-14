@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import {
@@ -14,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { removeOptimistically } from "@/lib/query/optimistic";
 import { timeoutMessage } from "@/lib/requests/timeouts";
 import { deleteRequirente } from "@/services/requirentes.service";
 import type { Requirente } from "@/types/requirente";
@@ -26,19 +26,17 @@ interface DeleteRequirenteDialogProps {
 }
 
 export function DeleteRequirenteDialog({ requirente, open, onOpenChange, onSuccess }: DeleteRequirenteDialogProps) {
-  const [isDeleting, setIsDeleting] = useState(false);
+  const queryClient = useQueryClient();
 
   const handleDelete = async () => {
-    setIsDeleting(true);
+    // La fila sale de la pantalla y el diálogo se cierra sin esperar al servidor
+    onSuccess();
     try {
-      await deleteRequirente(requirente.id);
+      await removeOptimistically(queryClient, "requirentes", requirente.id, () => deleteRequirente(requirente.id));
       toast.success("Unidad requirente eliminada exitosamente");
-      onSuccess();
     } catch (error) {
       console.error("Error deleting requirente:", error);
       toast.error(timeoutMessage(error, { write: true }) ?? "Error al eliminar la unidad requirente");
-    } finally {
-      setIsDeleting(false);
     }
   };
 
@@ -54,13 +52,12 @@ export function DeleteRequirenteDialog({ requirente, open, onOpenChange, onSucce
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel>
+          <AlertDialogCancel>Cancelar</AlertDialogCancel>
           <AlertDialogAction
             onClick={handleDelete}
-            disabled={isDeleting}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
-            {isDeleting ? "Eliminando..." : "Eliminar"}
+            Eliminar
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
