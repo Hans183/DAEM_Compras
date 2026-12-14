@@ -11,17 +11,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.client";
-import pb from "@/lib/pocketbase";
 import { queryOf } from "@/lib/query/collections";
-import { FACTURAS_COLLECTION } from "@/services/facturas.service";
+import { getSepSumsBySchool } from "@/services/compras-resumen.service";
 import { getIngresosMensualesSep } from "@/services/ingresos-mensuales-sep.service";
-import { ORDENES_COMPRA_COLLECTION } from "@/services/ordenes-compra.service";
 import { createProyeccionSep, getProyeccionSepList, updateProyeccionSep } from "@/services/proyeccion-sep.service";
 import { getRequirentes } from "@/services/requirentes.service";
 import { getRrhhSepList } from "@/services/rrhh-sep.service";
-import type { Compra } from "@/types/compra";
-import type { Factura } from "@/types/factura";
-import type { OrdenCompra } from "@/types/orden-compra";
 import type { ProyeccionSep } from "@/types/proyeccion-sep";
 import type { Requirente } from "@/types/requirente";
 
@@ -110,9 +105,6 @@ export default function ProyeccionSepPage() {
   const restrictedTo = user?.role.includes("Observador") ? (user.dependencia ?? "") : null;
 
   const loadData = async () => {
-    const startOfYear = `${selectedYear}-01-01 00:00:00`;
-    const endOfYear = `${selectedYear}-12-31 23:59:59`;
-
     const getOrderIndex = (name: string) => {
       const lowerName = name.toLowerCase();
       const targetIndex = CUSTOM_ORDER.findIndex((ordered) => {
@@ -130,7 +122,7 @@ export default function ProyeccionSepPage() {
     };
 
     // 1. Parallel fetch of all independent initial datasets
-    const [schoolsResult, projectionResult, rrhhResult, ingresosResult, comprasResult] = await Promise.all([
+    const [schoolsResult, projectionResult, rrhhResult, ingresosResult, sepSums] = await Promise.all([
       getRequirentes({
         perPage: 500,
         sep_filter: true,
@@ -146,11 +138,7 @@ export default function ProyeccionSepPage() {
         perPage: 2000,
         anio: selectedYear,
       }),
-      pb.collection("compras").getFullList<Compra>({
-        filter: `subvencion.nombre = 'Ley SEP' && ((fecha_inicio >= '${startOfYear}' && fecha_inicio <= '${endOfYear}') || (fecha_inicio = '' && created >= '${startOfYear}' && created <= '${endOfYear}'))`,
-        sort: "-created",
-        fields: "id,unidad_requirente",
-      }),
+      getSepSumsBySchool(selectedYear),
     ]);
 
     const sortedSchools = [...schoolsResult.items]
@@ -173,67 +161,7 @@ export default function ProyeccionSepPage() {
       }
     }
 
-    // Build map of compraId -> unidad_requirente
-    const compraSchoolMap: Record<string, string> = {};
-    for (const compra of comprasResult) {
-      compraSchoolMap[compra.id] = compra.unidad_requirente;
-    }
-    const compraIds = Object.keys(compraSchoolMap);
-
-    // 2. Concurrently fetch all batches of Facturas and OCs
-    let allFacturas: Factura[] = [];
-    let allOCs: OrdenCompra[] = [];
-
-    if (compraIds.length > 0) {
-      const batchSize = 50;
-      const facPromises: Promise<Factura[]>[] = [];
-      const ocPromises: Promise<OrdenCompra[]>[] = [];
-
-      for (let i = 0; i < compraIds.length; i += batchSize) {
-        const batch = compraIds.slice(i, i + batchSize);
-        const compraFilter = batch.map((id) => `compra = '${id}'`).join(" || ");
-        facPromises.push(
-          pb.collection(FACTURAS_COLLECTION).getFullList<Factura>({
-            filter: compraFilter,
-            fields: "compra,monto",
-          }),
-        );
-        ocPromises.push(
-          pb.collection(ORDENES_COMPRA_COLLECTION).getFullList<OrdenCompra>({
-            filter: compraFilter,
-            fields: "compra,oc_valor",
-          }),
-        );
-      }
-
-      const [facResults, ocResults] = await Promise.all([Promise.all(facPromises), Promise.all(ocPromises)]);
-
-      allFacturas = facResults.flat();
-      allOCs = ocResults.flat();
-    }
-
-    // Sum facturas monto per school
-    const fSums: Record<string, number> = {};
-    for (const factura of allFacturas) {
-      const schoolId = compraSchoolMap[factura.compra];
-      if (schoolId) {
-        fSums[schoolId] = (fSums[schoolId] || 0) + (factura.monto || 0);
-      }
-    }
-
-    // Sum OCs oc_valor per school
-    const ocSums: Record<string, number> = {};
-    for (const oc of allOCs) {
-      const schoolId = compraSchoolMap[oc.compra];
-      if (schoolId) {
-        ocSums[schoolId] = (ocSums[schoolId] || 0) + (oc.oc_valor || 0);
-      }
-    }
-
-    // Subtract facturas from OCs to get Saldo por facturar (compras obligadas)
-    for (const schoolId in ocSums) {
-      ocSums[schoolId] = Math.max(0, ocSums[schoolId] - (fSums[schoolId] || 0));
-    }
+    const { facturadas: fSums, obligadas: ocSums } = sepSums;
 
     // 3. Calculate Presupuesto Proyectado
     const MONTH_ORDER = [
