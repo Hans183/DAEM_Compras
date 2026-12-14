@@ -90,6 +90,14 @@ try {
     }
     // 1.067 solicitudes: dos páginas de 1.000, sin pedir las órdenes aparte
     assert.equal(await requestsOf(() => getDashboardStats(data.year)), 2, "peticiones del tablero");
+    const { getComprasConAccion } = await import("@/services/compras.service");
+    const conAccion = await local.count("compras", 'accion != ""');
+    assert.ok(conAccion > 1000);
+    assert.equal((await getComprasConAccion()).length, conAccion, "compras con acción");
+    assert.equal(
+      (await getComprasConAccion(data.schools[0].id)).length,
+      await local.count("compras", `accion != "" && unidad_requirente = "${data.schools[0].id}"`),
+    );
     console.log("peticiones correctas");
   }
 } finally {

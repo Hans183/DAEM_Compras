@@ -30,7 +30,7 @@ import { usePageFor } from "@/hooks/use-page-for";
 import { queryOf } from "@/lib/query/collections";
 import { cn } from "@/lib/utils";
 import { getAcciones } from "@/services/acciones.service";
-import { getCompras } from "@/services/compras.service";
+import { getComprasConAccion } from "@/services/compras.service";
 
 import { AccionDialog } from "./components/accion-dialog";
 import { AccionesPdfReport } from "./components/acciones-pdf-report";
@@ -77,20 +77,13 @@ export default function AccionesPage() {
   const comprasQuery = useQuery({
     ...queryOf("acciones", "uso", establishmentId),
     enabled: !authLoading,
-    queryFn: () =>
-      getCompras({
-        perPage: 1000,
-        sort: "-created",
-        has_accion: true,
-        unidad_requirente_id: establishmentId || undefined,
-        expand: "unidad_requirente,ordenes_compra(compra)",
-      }),
+    queryFn: () => getComprasConAccion(establishmentId || undefined),
   });
   useLoadErrorToast(accionesQuery.error ?? comprasQuery.error, "Error al cargar acciones");
 
   const data = accionesQuery.data;
   const loading = accionesQuery.isPending || comprasQuery.isPending;
-  const allCompras = comprasQuery.data?.items ?? [];
+  const allCompras = comprasQuery.data ?? [];
   const usageMap: Record<string, number> = {};
   for (const compra of allCompras) {
     if (compra.accion) {

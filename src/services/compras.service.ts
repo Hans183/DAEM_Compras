@@ -182,6 +182,20 @@ export async function getCompras(params: GetComprasParams = {}): Promise<ListRes
 }
 
 /**
+ * Todas las compras con acción, con sus órdenes. Sin tope: con uno, las sumas por acción
+ * quedaban incompletas sin aviso.
+ */
+export function getComprasConAccion(unidadId?: string): Promise<Compra[]> {
+  const unidad = unidadId ? ` && unidad_requirente = "${unidadId}"` : "";
+  return pb.collection(COMPRAS_COLLECTION).getFullList<Compra>({
+    filter: `accion != ""${unidad}`,
+    sort: "-created",
+    expand: "unidad_requirente,ordenes_compra(compra)",
+    batch: 1000,
+  });
+}
+
+/**
  * Get a single compra by ID
  */
 export async function getCompraById(id: string): Promise<Compra> {

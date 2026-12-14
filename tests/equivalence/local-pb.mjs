@@ -41,7 +41,11 @@ export async function startLocalPb({ dir = mkdtempSync(join(tmpdir(), "pb-")) } 
     const superToken = (await api("POST", "/api/collections/_superusers/auth-with-password", SUPERUSER)).token;
     const collections = JSON.parse(readFileSync(schema, "utf8"));
     await api("PUT", "/api/collections/import", { collections, deleteMissing: false }, superToken);
-    return { dir, url: URL_LOCAL, superToken, stop };
+    const count = async (collection, filter) => {
+      const query = `?perPage=1&filter=${encodeURIComponent(filter)}`;
+      return (await api("GET", `/api/collections/${collection}/records${query}`, null, superToken)).totalItems;
+    };
+    return { dir, url: URL_LOCAL, superToken, count, stop };
   } catch (error) {
     stop();
     throw error;
