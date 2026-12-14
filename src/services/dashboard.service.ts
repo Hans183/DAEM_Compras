@@ -1,8 +1,10 @@
 import { differenceInDays, format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 
+import { summarizeOcs } from "@/lib/oc-summary";
 import pb from "@/lib/pocketbase";
-import type { Compra } from "@/types/compra";
+import { getComprasResumen } from "@/services/compras-resumen.service";
+import type { CompraResumen } from "@/types/compra-resumen";
 import type { OrdenCompra } from "@/types/orden-compra";
 
 export interface StagnantCompra {
@@ -40,7 +42,29 @@ const COMPLETED_STATES = ["Comprado", "Facturado", "En Bodega", "Entregado"];
 /** Días sin movimiento para considerar una solicitud estancada */
 export const STAGNATION_DAYS = 10;
 
-const getRequestDate = (item: Compra) => item.fecha_solicitud || item.fecha_inicio || item.created;
+const getRequestDate = (item: CompraResumen) => item.fecha_inicio || item.created;
+
+/** Recalcula las compras con órdenes anteriores a `since`, que el tablero no cuenta. */
+async function discountOldOrders(compras: CompraResumen[], since: string): Promise<void> {
+  const affected = compras.filter((c) => c.primera_oc_creada && c.primera_oc_creada < since);
+  const batchSize = 50;
+  for (let i = 0; i < affected.length; i += batchSize) {
+    const batch = affected.slice(i, i + batchSize);
+    const ocs = await pb.collection("ordenes_compra").getFullList<OrdenCompra & { created: string }>({
+      filter: batch.map((c) => `compra = "${c.id}"`).join(" || "),
+      fields: "compra,oc_valor,oc_fecha,created",
+    });
+    for (const compra of batch) {
+      Object.assign(
+        compra,
+        summarizeOcs(
+          ocs.filter((oc) => oc.compra === compra.id),
+          since,
+        ),
+      );
+    }
+  }
+}
 
 export async function getDashboardStats(year: number = new Date().getFullYear()): Promise<DashboardStats> {
   const start = `${year}-01-01`;
@@ -49,35 +73,15 @@ export async function getDashboardStats(year: number = new Date().getFullYear())
   // Mismo criterio de año que el resto del sistema: fecha_inicio, con respaldo en created.
   const yearFilter = `((fecha_inicio >= "${start}" && fecha_inicio < "${end}") || (fecha_inicio = "" && created >= "${start}" && created < "${end}"))`;
 
-  // Consultas en paralelo, trayendo TODOS los registros del año (sin tope de 1000)
-  // y solo los campos necesarios para minimizar el payload.
-  const [allCompras, allOcs] = await Promise.all([
-    pb.collection("compras").getFullList<Compra>({
-      filter: yearFilter,
-      sort: "-created",
-      expand: "unidad_requirente,comprador,subvencion",
-      fields:
-        "id,numero_ordinario,estado,presupuesto,comprador,unidad_requirente,subvencion,fecha_inicio,fecha_solicitud,created,updated,expand.unidad_requirente.nombre,expand.comprador.name,expand.subvencion.nombre",
-      batch: 1000,
-    }),
-    // Las OCs de compras del año se crean desde ese año en adelante
-    pb
-      .collection("ordenes_compra")
-      .getFullList<OrdenCompra>({
-        filter: `created >= "${start}"`,
-        fields: "compra,oc_valor,oc_fecha",
-        batch: 1000,
-      }),
-  ]);
-
-  // Agrupar OCs por compra
-  const ocsByCompra = new Map<string, OrdenCompra[]>();
-  for (const oc of allOcs) {
-    if (!oc.compra) continue;
-    const list = ocsByCompra.get(oc.compra);
-    if (list) list.push(oc);
-    else ocsByCompra.set(oc.compra, [oc]);
-  }
+  // TODOS los registros del año (sin tope de 1000), cada uno con sus órdenes ya sumadas
+  const allCompras = await getComprasResumen({
+    filter: yearFilter,
+    sort: "-created",
+    expand: "unidad_requirente,comprador,subvencion",
+    fields:
+      "id,numero_ordinario,estado,presupuesto,comprador,unidad_requirente,subvencion,fecha_inicio,created,updated,total_oc,n_oc,primera_oc_fecha,primera_oc_creada,expand.unidad_requirente.nombre,expand.comprador.name,expand.subvencion.nombre",
+  });
+  await discountOldOrders(allCompras, start);
 
   // Excluir anuladas de todos los indicadores
   const totalAnuladas = allCompras.filter((c) => c.estado === "Anulado").length;
@@ -107,9 +111,8 @@ export async function getDashboardStats(year: number = new Date().getFullYear())
   };
 
   for (const item of items) {
-    const ocs = ocsByCompra.get(item.id) || [];
-    const ocTotal = ocs.reduce((sum, oc) => sum + (oc.oc_valor || 0), 0);
-    const hasOC = ocs.length > 0;
+    const ocTotal = item.total_oc;
+    const hasOC = item.n_oc > 0;
 
     // Gasto real = suma de las Órdenes de Compra
     totalSpent += ocTotal;
@@ -153,14 +156,8 @@ export async function getDashboardStats(year: number = new Date().getFullYear())
 
     // Tiempo de ciclo: primera OC - fecha de solicitud
     if (hasOC && !Number.isNaN(requestDate.getTime())) {
-      const dates = ocs
-        .map((oc) => oc.oc_fecha)
-        .filter(Boolean)
-        .map((d) => parseISO(d).getTime())
-        .filter((t) => !Number.isNaN(t));
-
-      if (dates.length > 0) {
-        const firstOcDate = new Date(Math.min(...dates));
+      const firstOcDate = parseISO(item.primera_oc_fecha);
+      if (!Number.isNaN(firstOcDate.getTime())) {
         const days = differenceInDays(firstOcDate, requestDate);
         // Filtro de calidad: descartar negativos y outliers extremos
         if (days >= 0 && days < 120) {

@@ -76,6 +76,11 @@ try {
       `capturado: ${plain.dashboard.totalOrders} solicitudes, ${plain.dashboard.stagnationCount} estancadas, gasto ${plain.dashboard.totalSpent}; año siguiente gasto ${plain.dashboardNext.totalSpent}`,
     );
   } else {
+    // Dos compras creadas en el mismo milisegundo no tienen un orden definido en la base,
+    // así que las estancadas con los mismos días se comparan ordenadas por número
+    for (const figures of [previous.figures, plain]) {
+      figures.dashboard.stagnantCompras.sort((a, b) => b.days - a.days || a.numero_ordinario - b.numero_ordinario);
+    }
     for (const key of Object.keys(previous.figures)) assert.deepStrictEqual(plain[key], previous.figures[key], key);
     console.log("cifras idénticas");
     assert.equal(await requestsOf(() => resumen.getSepSumsBySchool(data.year)), 1, "peticiones de la proyección");
@@ -83,6 +88,8 @@ try {
       const count = await requestsOf(() => getSepSchoolReport(school.id, school.nombre, data.year));
       assert.equal(count, 4, `peticiones del reporte de ${school.nombre}`);
     }
+    // 1.067 solicitudes: dos páginas de 1.000, sin pedir las órdenes aparte
+    assert.equal(await requestsOf(() => getDashboardStats(data.year)), 2, "peticiones del tablero");
     console.log("peticiones correctas");
   }
 } finally {
