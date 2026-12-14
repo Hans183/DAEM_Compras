@@ -79,6 +79,10 @@ try {
     for (const key of Object.keys(previous.figures)) assert.deepStrictEqual(plain[key], previous.figures[key], key);
     console.log("cifras idénticas");
     assert.equal(await requestsOf(() => resumen.getSepSumsBySchool(data.year)), 1, "peticiones de la proyección");
+    for (const school of data.schools) {
+      const count = await requestsOf(() => getSepSchoolReport(school.id, school.nombre, data.year));
+      assert.equal(count, 4, `peticiones del reporte de ${school.nombre}`);
+    }
     console.log("peticiones correctas");
   }
 } finally {

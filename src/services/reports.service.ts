@@ -1,11 +1,9 @@
 import { getMonth, parseISO } from "date-fns";
 
 import pb from "@/lib/pocketbase";
+import { getComprasResumen } from "@/services/compras-resumen.service";
 import type { Accion } from "@/types/accion";
-import type { Compra } from "@/types/compra";
-import type { Factura } from "@/types/factura";
 import type { IngresoMensualSep } from "@/types/ingreso-mensual-sep";
-import type { OrdenCompra } from "@/types/orden-compra";
 import type { RrhhSep } from "@/types/rrhh-sep";
 
 /* ─────────────────────────────────────────────
@@ -65,14 +63,12 @@ export async function getSepSchoolReport(schoolId: string, schoolName: string, y
 
   // ── Parallel fetch ──
   const [comprasResult, ingresosResult, rrhhResult, accionesResult] = await Promise.all([
-    // 1. Compras SEP del establecimiento en el año
-    pb
-      .collection("compras")
-      .getFullList<Compra>({
-        filter: `subvencion.nombre = 'Ley SEP' && unidad_requirente = '${schoolId}' && ((fecha_inicio >= '${startYear}' && fecha_inicio <= '${endYear}') || (fecha_inicio = '' && created >= '${startYear}' && created <= '${endYear}'))`,
-        sort: "created",
-        fields: "id,fecha_inicio,created",
-      }),
+    // 1. Compras SEP del establecimiento en el año, ya sumadas
+    getComprasResumen({
+      filter: `subvencion.nombre = 'Ley SEP' && unidad_requirente = '${schoolId}' && ((fecha_inicio >= '${startYear}' && fecha_inicio <= '${endYear}') || (fecha_inicio = '' && created >= '${startYear}' && created <= '${endYear}'))`,
+      sort: "created",
+      fields: "fecha_inicio,created,total_oc,n_oc,total_facturas",
+    }),
     // 2. Ingresos mensuales SEP
     pb
       .collection("ingresos_mensuales_sep")
@@ -96,35 +92,9 @@ export async function getSepSchoolReport(schoolId: string, schoolName: string, y
       }),
   ]);
 
-  // ── Compras: fetch OCs y Facturas en batches ──
-  const compraIds = comprasResult.map((c) => c.id);
-  let allOCs: OrdenCompra[] = [];
-  let allFacturas: Factura[] = [];
-
-  if (compraIds.length > 0) {
-    const batchSize = 50;
-    const ocPromises: Promise<OrdenCompra[]>[] = [];
-    const facPromises: Promise<Factura[]>[] = [];
-
-    for (let i = 0; i < compraIds.length; i += batchSize) {
-      const batch = compraIds.slice(i, i + batchSize);
-      const compraFilter = batch.map((id) => `compra = '${id}'`).join(" || ");
-      ocPromises.push(
-        pb.collection("ordenes_compra").getFullList<OrdenCompra>({ filter: compraFilter, fields: "compra,oc_valor" }),
-      );
-      facPromises.push(
-        pb.collection("facturas").getFullList<Factura>({ filter: compraFilter, fields: "compra,monto" }),
-      );
-    }
-
-    const [ocResults, facResults] = await Promise.all([Promise.all(ocPromises), Promise.all(facPromises)]);
-    allOCs = ocResults.flat();
-    allFacturas = facResults.flat();
-  }
-
   // ── Agregaciones ──
-  const inversionTotal = allOCs.reduce((sum, oc) => sum + (oc.oc_valor || 0), 0);
-  const comprasFacturadas = allFacturas.reduce((sum, f) => sum + (f.monto || 0), 0);
+  const inversionTotal = comprasResult.reduce((sum, c) => sum + c.total_oc, 0);
+  const comprasFacturadas = comprasResult.reduce((sum, c) => sum + c.total_facturas, 0);
   const comprasObligadas = Math.max(0, inversionTotal - comprasFacturadas);
 
   // Presupuesto (ingresos total_reflejar)
@@ -184,18 +154,11 @@ export async function getSepSchoolReport(schoolId: string, schoolName: string, y
     monthlyMap.set(i, { amount: 0, count: 0 });
   }
 
-  // Map compraId -> compra for month extraction
-  const compraMap = new Map(comprasResult.map((c) => [c.id, c]));
-  for (const oc of allOCs) {
-    const compra = compraMap.get(oc.compra);
-    if (compra) {
-      const dateStr = compra.fecha_inicio || compra.created;
-      const itemMonth = getMonth(parseISO(dateStr));
-      const mStats = monthlyMap.get(itemMonth);
-      if (mStats) {
-        mStats.amount += oc.oc_valor || 0;
-        mStats.count += 1;
-      }
+  for (const compra of comprasResult) {
+    const stats = monthlyMap.get(getMonth(parseISO(compra.fecha_inicio || compra.created)));
+    if (stats) {
+      stats.amount += compra.total_oc;
+      stats.count += compra.n_oc;
     }
   }
 
