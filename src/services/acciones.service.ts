@@ -14,6 +14,7 @@ export async function getAcciones(params: GetAccionesParams = {}): Promise<ListR
     establecimiento_filter,
     dimension_filter,
     subdimencion_filter,
+    fields,
   } = params;
 
   const filterParts = [];
@@ -35,7 +36,7 @@ export async function getAcciones(params: GetAccionesParams = {}): Promise<ListR
   return await pb.collection(COLLECTION_NAME).getList<Accion>(page, perPage, {
     filter,
     sort,
-    expand: "establecimiento,dimension",
+    ...(fields ? { fields } : { expand: "establecimiento,dimension" }),
   });
 }
 

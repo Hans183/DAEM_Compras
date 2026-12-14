@@ -38,7 +38,7 @@ export function ComprasSepTable({ data, onDataChanged, showOC = true, showFactur
 
   const { data: accionesData } = useQuery({
     ...queryOf("acciones", "selector"),
-    queryFn: () => getAcciones({ perPage: 1000, sort: "nombre" }),
+    queryFn: () => getAcciones({ perPage: 1000, sort: "nombre", fields: "id,nombre,establecimiento" }),
     staleTime: 5 * 60_000,
   });
   const acciones = accionesData?.items ?? [];

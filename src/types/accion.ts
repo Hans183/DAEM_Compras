@@ -52,4 +52,6 @@ export interface GetAccionesParams {
   establecimiento_filter?: string;
   dimension_filter?: string;
   subdimencion_filter?: string;
+  /** Solo estas columnas (para selectores); sin ellas se traen los registros con sus relaciones */
+  fields?: string;
 }

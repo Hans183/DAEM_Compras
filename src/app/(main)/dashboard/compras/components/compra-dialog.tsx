@@ -168,7 +168,7 @@ export function CompraDialog({
 
   const { data: accionesData } = useQuery({
     ...queryOf("acciones", "unidad", selectedUnit),
-    queryFn: () => getAcciones({ establecimiento_filter: selectedUnit, perPage: 200 }),
+    queryFn: () => getAcciones({ establecimiento_filter: selectedUnit, perPage: 200, fields: "id,nombre" }),
     enabled: open && !!selectedUnit,
   });
   const acciones = accionesData?.items ?? [];
