@@ -45,6 +45,19 @@ try {
   const resumen = await import("@/services/compras-resumen.service");
   await pb.collection("users").authWithPassword("admin@local.test", PASSWORD);
 
+  /** Cuántas peticiones a PocketBase hace una llamada */
+  const requestsOf = async (action) => {
+    const previousHook = pb.beforeSend;
+    let count = 0;
+    pb.beforeSend = (url, options) => {
+      count++;
+      return previousHook(url, options);
+    };
+    await action();
+    pb.beforeSend = previousHook;
+    return count;
+  };
+
   freeze(now);
   const figures = {
     dashboard: await getDashboardStats(data.year),
@@ -65,6 +78,8 @@ try {
   } else {
     for (const key of Object.keys(previous.figures)) assert.deepStrictEqual(plain[key], previous.figures[key], key);
     console.log("cifras idénticas");
+    assert.equal(await requestsOf(() => resumen.getSepSumsBySchool(data.year)), 1, "peticiones de la proyección");
+    console.log("peticiones correctas");
   }
 } finally {
   local.stop();
