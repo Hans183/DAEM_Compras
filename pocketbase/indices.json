@@ -1,0 +1,24 @@
+{
+  "compras": [
+    "CREATE INDEX `idx_compras_fecha_inicio` ON `compras` (`fecha_inicio`)",
+    "CREATE INDEX `idx_compras_created` ON `compras` (`created`)",
+    "CREATE INDEX `idx_compras_unidad_requirente` ON `compras` (`unidad_requirente`)",
+    "CREATE INDEX `idx_compras_subvencion` ON `compras` (`subvencion`)",
+    "CREATE INDEX `idx_compras_accion` ON `compras` (`accion`)",
+    "CREATE INDEX `idx_compras_numero_ordinario` ON `compras` (`numero_ordinario`)"
+  ],
+  "ordenes_compra": ["CREATE INDEX `idx_ordenes_compra_compra` ON `ordenes_compra` (`compra`)"],
+  "facturas": ["CREATE INDEX `idx_facturas_compra` ON `facturas` (`compra`)"],
+  "recepciones": ["CREATE INDEX `idx_recepciones_compra` ON `recepciones` (`compra`)"],
+  "recepcion_detalles": ["CREATE INDEX `idx_recepcion_detalles_recepcion` ON `recepcion_detalles` (`recepcion`)"],
+  "historial_compras": ["CREATE INDEX `idx_historial_compras_compra` ON `historial_compras` (`compra`)"],
+  "acciones": ["CREATE INDEX `idx_acciones_establecimiento` ON `acciones` (`establecimiento`)"],
+  "ingresos_mensuales_sep": [
+    "CREATE INDEX `idx_ingresos_mensuales_sep_anio` ON `ingresos_mensuales_sep` (`anio`)",
+    "CREATE INDEX `idx_ingresos_mensuales_sep_requirente` ON `ingresos_mensuales_sep` (`requirente`)"
+  ],
+  "sep_rrhh": [
+    "CREATE INDEX `idx_sep_rrhh_anio` ON `sep_rrhh` (`anio`)",
+    "CREATE INDEX `idx_sep_rrhh_escuelas` ON `sep_rrhh` (`escuelas`)"
+  ]
+}
