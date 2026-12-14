@@ -3,7 +3,7 @@
 Uso: python generar_importacion.py <exportacion.json> <salida.json>
 
 Escribe todas las colecciones de la exportación (así la importación no borra ninguna),
-agrega los índices que falten y añade la vista compras_resumen.
+agrega los índices que falten, añade la vista compras_resumen y limita lo que lee el Observador.
 """
 
 import json
@@ -15,12 +15,19 @@ VIEW = "compras_resumen"
 AUTH = '@request.auth.id != ""'
 
 
+def read_rule(school_field: str) -> str:
+    """El Observador (aunque tenga otros roles) solo lee lo de su establecimiento."""
+    own = f'(@request.auth.dependencia != "" && {school_field} = @request.auth.dependencia)'
+    return f'{AUTH} && (@request.auth.role:each != "Observador" || {own})'
+
+
 def main(source: str, target: str) -> None:
     collections = json.loads(Path(source).read_text(encoding="utf-8"))
     indexes = json.loads((HERE / "indices.json").read_text(encoding="utf-8"))
+    limited = json.loads((HERE / "reglas_lectura.json").read_text(encoding="utf-8"))
 
     names = {c["name"] for c in collections}
-    missing = set(indexes) - names
+    missing = (set(indexes) | set(limited)) - names - {VIEW}
     if missing:
         sys.exit(f"La exportación no tiene estas colecciones: {', '.join(sorted(missing))}")
 
@@ -44,6 +51,9 @@ def main(source: str, target: str) -> None:
         "deleteRule": None,
     }
     collections = [c for c in collections if c["name"] != VIEW] + [view]
+    for collection in collections:
+        if collection["name"] in limited:
+            collection["listRule"] = collection["viewRule"] = read_rule(limited[collection["name"]])
     Path(target).write_text(json.dumps(collections, ensure_ascii=False, indent=2), encoding="utf-8")
 
 

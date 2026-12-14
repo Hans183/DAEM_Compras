@@ -1,0 +1,13 @@
+{
+  "compras": "unidad_requirente",
+  "compras_resumen": "unidad_requirente",
+  "ordenes_compra": "compra.unidad_requirente",
+  "facturas": "compra.unidad_requirente",
+  "historial_compras": "compra.unidad_requirente",
+  "recepciones": "compra.unidad_requirente",
+  "recepcion_detalles": "recepcion.compra.unidad_requirente",
+  "acciones": "establecimiento",
+  "ingresos_mensuales_sep": "requirente",
+  "sep_rrhh": "escuelas",
+  "proyeccion_sep": "establecimiento"
+}
