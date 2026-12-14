@@ -14,6 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { deleteRrhhSep } from "@/services/rrhh-sep.service";
 import type { RrhhSep } from "@/types/rrhh-sep";
 
@@ -36,7 +37,7 @@ export function DeleteRrhhSepDialog({ open, onOpenChange, record, onSuccess }: D
       onOpenChange(false);
     } catch (error) {
       console.error(error);
-      toast.error("Error al eliminar el registro");
+      toast.error(timeoutMessage(error, { write: true }) ?? "Error al eliminar el registro");
     } finally {
       setIsDeleting(false);
     }

@@ -10,6 +10,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/hooks/use-auth";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { cn } from "@/lib/utils";
 import { getSepSchoolReport, type SchoolSepKpis } from "@/services/reports.service";
 import { getRequirentes } from "@/services/requirentes.service";
@@ -66,7 +67,7 @@ export default function SepReportPage() {
       setKpis(data);
     } catch (error) {
       console.error(error);
-      toast.error("Error al cargar reporte SEP del establecimiento");
+      toast.error(timeoutMessage(error) ?? "Error al cargar reporte SEP del establecimiento");
     } finally {
       setLoading(false);
     }

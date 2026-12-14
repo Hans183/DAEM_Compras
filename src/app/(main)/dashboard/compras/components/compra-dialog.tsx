@@ -34,6 +34,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { cn } from "@/lib/utils";
 import { getAcciones } from "@/services/acciones.service";
 import { createCompra, getCompras, updateCompra } from "@/services/compras.service";
@@ -151,7 +152,7 @@ export function CompraDialog({
         setRequirentes(requirentesData.items);
       } catch (error) {
         console.error("Error loading data:", error);
-        toast.error("Error al cargar datos");
+        toast.error(timeoutMessage(error) ?? "Error al cargar datos");
       } finally {
         setLoadingData(false);
       }
@@ -339,7 +340,7 @@ export function CompraDialog({
     } catch (error) {
       const err = error as { message?: string };
       console.error("Error saving compra:", err);
-      toast.error(err.message || "Error al guardar compra");
+      toast.error(timeoutMessage(error, { write: true }) ?? (err.message || "Error al guardar compra"));
     } finally {
       setIsSubmitting(false);
     }

@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { updateCompra } from "@/services/compras.service";
 import type { Compra } from "@/types/compra";
 import type { User } from "@/types/user";
@@ -60,7 +61,7 @@ export function CancelCompraDialog({ compra, open, onOpenChange, onSuccess, curr
       onOpenChange(false);
     } catch (error) {
       console.error("Error anulando compra:", error);
-      toast.error("Error al anular la compra");
+      toast.error(timeoutMessage(error, { write: true }) ?? "Error al anular la compra");
     } finally {
       setIsSubmitting(false);
     }

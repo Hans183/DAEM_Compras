@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { createRecepcion, updateRecepcion } from "@/services/recepciones.service";
 import type { Compra } from "@/types/compra";
 import type { Recepcion } from "@/types/recepcion";
@@ -221,7 +222,7 @@ export function RecepcionDialog({
       toast.success(`${newDetalles.length} filas pegadas desde Excel`);
     } catch (error) {
       console.error("Paste error:", error);
-      toast.error("Error al leer del portapapeles. Asegúrate de dar permisos.");
+      toast.error(timeoutMessage(error) ?? "Error al leer del portapapeles. Asegúrate de dar permisos.");
     }
   };
 
@@ -272,7 +273,10 @@ export function RecepcionDialog({
       onOpenChange(false);
     } catch (error) {
       console.error("Error creating/updating reception:", error);
-      toast.error(initialData ? "Error al actualizar la recepción" : "Error al registrar la recepción");
+      toast.error(
+        timeoutMessage(error, { write: true }) ??
+          (initialData ? "Error al actualizar la recepción" : "Error al registrar la recepción"),
+      );
     } finally {
       setIsLoading(false);
     }

@@ -18,6 +18,7 @@ import {
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { createSubvencion, updateSubvencion } from "@/services/subvenciones.service";
 import type { Subvencion } from "@/types/subvencion";
 
@@ -59,7 +60,7 @@ export function SubvencionDialog({ subvencion, open, onOpenChange, onSuccess }: 
     } catch (error) {
       const err = error as { message?: string };
       console.error("Error saving subvencion:", err);
-      toast.error(err.message || "Error al guardar subvención");
+      toast.error(timeoutMessage(error, { write: true }) ?? (err.message || "Error al guardar subvención"));
     } finally {
       setIsSubmitting(false);
     }

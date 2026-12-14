@@ -14,6 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { deleteSubvencion } from "@/services/subvenciones.service";
 import type { Subvencion } from "@/types/subvencion";
 
@@ -37,7 +38,7 @@ export function DeleteSubvencionDialog({ subvencion, open, onOpenChange, onSucce
     } catch (error) {
       const err = error as { message?: string };
       console.error("Error deleting subvencion:", err);
-      toast.error(err.message || "Error al eliminar subvención");
+      toast.error(timeoutMessage(error, { write: true }) ?? (err.message || "Error al eliminar subvención"));
     } finally {
       setIsDeleting(false);
     }

@@ -18,6 +18,7 @@ import {
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { createRequirente, updateRequirente } from "@/services/requirentes.service";
 import type { Requirente } from "@/types/requirente";
 
@@ -61,7 +62,7 @@ export function RequirenteDialog({ requirente, open, onOpenChange, onSuccess }: 
     } catch (error) {
       const err = error as { message?: string };
       console.error("Error saving requirente:", err);
-      toast.error(err.message || "Error al guardar unidad requirente");
+      toast.error(timeoutMessage(error, { write: true }) ?? (err.message || "Error al guardar unidad requirente"));
     } finally {
       setIsSubmitting(false);
     }

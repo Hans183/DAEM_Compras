@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { getRecepcionById } from "@/services/recepciones.service";
 import type { Recepcion } from "@/types/recepcion";
 
@@ -30,7 +31,7 @@ export default function RecepcionPrintPage() {
         }, 1000);
       } catch (error) {
         console.error(error);
-        toast.error("Error al cargar la recepción");
+        toast.error(timeoutMessage(error) ?? "Error al cargar la recepción");
       } finally {
         setIsLoading(false);
       }

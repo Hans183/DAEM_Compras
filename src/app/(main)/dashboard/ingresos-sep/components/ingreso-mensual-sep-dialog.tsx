@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { createIngresoMensualSep, updateIngresoMensualSep } from "@/services/ingresos-mensuales-sep.service";
 import { getRequirentes } from "@/services/requirentes.service";
 import type { IngresoMensualSep, Mes } from "@/types/ingreso-mensual-sep";
@@ -147,7 +148,7 @@ export function IngresoMensualSepDialog({ open, onOpenChange, ingreso, onSuccess
       onOpenChange(false);
     } catch (error) {
       console.error("Error saving ingreso:", error);
-      toast.error("Error al guardar el ingreso");
+      toast.error(timeoutMessage(error, { write: true }) ?? "Error al guardar el ingreso");
     } finally {
       setLoading(false);
     }

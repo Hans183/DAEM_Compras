@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/hooks/use-auth";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { getIngresosMensualesSep } from "@/services/ingresos-mensuales-sep.service";
 import { getRequirentes } from "@/services/requirentes.service";
 import { getRrhhSepList } from "@/services/rrhh-sep.service";
@@ -112,7 +113,7 @@ export default function PorcentajeGastoRrhhPage() {
       setIngresosData(ingresosMap);
     } catch (error) {
       console.error("Error loading Porcentaje Gasto RRHH data:", error);
-      toast.error("Error al cargar datos");
+      toast.error(timeoutMessage(error) ?? "Error al cargar datos");
     } finally {
       setLoading(false);
     }

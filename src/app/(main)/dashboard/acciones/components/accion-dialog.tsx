@@ -15,6 +15,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { cn } from "@/lib/utils";
 import { createAccion, updateAccion } from "@/services/acciones.service";
 import { getDimensiones, getSubdimenciones } from "@/services/dimensiones.service";
@@ -147,7 +148,7 @@ export function AccionDialog({ open, onOpenChange, onSuccess, accionToEdit }: Ac
       onOpenChange(false);
     } catch (error) {
       console.error("Error saving accion:", error);
-      toast.error("Error al guardar la acción");
+      toast.error(timeoutMessage(error, { write: true }) ?? "Error al guardar la acción");
     } finally {
       setIsSaving(false);
     }

@@ -20,6 +20,7 @@ import {
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { getRequirentes } from "@/services/requirentes.service";
 import { createRrhhSep, updateRrhhSep } from "@/services/rrhh-sep.service";
 import type { Requirente } from "@/types/requirente";
@@ -68,7 +69,7 @@ export function RrhhSepDialog({ open, onOpenChange, record, onSuccess }: RrhhSep
       setSchools(result.items);
     } catch (error) {
       console.error(error);
-      toast.error("Error al cargar escuelas");
+      toast.error(timeoutMessage(error) ?? "Error al cargar escuelas");
     } finally {
       setLoadingSchools(false);
     }
@@ -109,7 +110,7 @@ export function RrhhSepDialog({ open, onOpenChange, record, onSuccess }: RrhhSep
       onOpenChange(false);
     } catch (error) {
       console.error(error);
-      toast.error("Error al guardar el registro");
+      toast.error(timeoutMessage(error, { write: true }) ?? "Error al guardar el registro");
     } finally {
       setIsSubmitting(false);
     }

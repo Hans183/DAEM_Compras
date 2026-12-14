@@ -20,6 +20,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { getRequirentes } from "@/services/requirentes.service";
 import { createUser, updateUser } from "@/services/users.service";
 import type { Requirente } from "@/types/requirente";
@@ -151,7 +152,7 @@ export function UserDialog({ user, open, onOpenChange, onSuccess }: UserDialogPr
         }
         toast.error("Por favor revisa los errores en el formulario.");
       } else {
-        toast.error(err?.message || "Error al guardar usuario");
+        toast.error(timeoutMessage(error, { write: true }) ?? (err?.message || "Error al guardar usuario"));
       }
     } finally {
       setIsSubmitting(false);

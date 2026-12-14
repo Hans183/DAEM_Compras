@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import {
   createFactura,
   deleteFactura,
@@ -59,7 +60,7 @@ export function FacturasCompraList({ compraId, onUpdate, canEdit }: FacturasComp
       setFacturas(result.items);
     } catch (error) {
       console.error("Error loading facturas:", error);
-      toast.error("Error al cargar facturas");
+      toast.error(timeoutMessage(error) ?? "Error al cargar facturas");
     } finally {
       setIsLoading(false);
     }
@@ -85,7 +86,7 @@ export function FacturasCompraList({ compraId, onUpdate, canEdit }: FacturasComp
       onUpdate?.();
     } catch (error) {
       console.error("Error saving factura:", error);
-      toast.error("Error al guardar factura");
+      toast.error(timeoutMessage(error, { write: true }) ?? "Error al guardar factura");
     } finally {
       setIsSaving(false);
     }
@@ -114,7 +115,7 @@ export function FacturasCompraList({ compraId, onUpdate, canEdit }: FacturasComp
       onUpdate?.();
     } catch (error) {
       console.error("Error deleting factura:", error);
-      toast.error("Error al eliminar factura");
+      toast.error(timeoutMessage(error, { write: true }) ?? "Error al eliminar factura");
     } finally {
       setIsDeleting(null);
     }

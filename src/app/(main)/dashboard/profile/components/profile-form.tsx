@@ -14,6 +14,7 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/hooks/use-auth";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { getInitials } from "@/lib/utils";
 import { getUserAvatarUrl, updateCurrentUserProfile } from "@/services/users.service";
 
@@ -86,7 +87,7 @@ export function ProfileForm() {
     } catch (error) {
       const err = error as { message?: string };
       console.error("Error updating profile:", err);
-      toast.error(err.message || "Error al actualizar perfil");
+      toast.error(timeoutMessage(error, { write: true }) ?? (err.message || "Error al actualizar perfil"));
     } finally {
       setIsSubmitting(false);
     }

@@ -14,6 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { deleteCompra } from "@/services/compras.service";
 import type { Compra } from "@/types/compra";
 
@@ -35,7 +36,7 @@ export function DeleteCompraDialog({ compra, open, onOpenChange, onSuccess }: De
       onSuccess();
     } catch (error) {
       console.error("Error deleting compra:", error);
-      toast.error("Error al eliminar la compra");
+      toast.error(timeoutMessage(error, { write: true }) ?? "Error al eliminar la compra");
     } finally {
       setIsDeleting(false);
     }

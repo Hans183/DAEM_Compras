@@ -15,6 +15,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { deleteAccion } from "@/services/acciones.service";
 import type { Accion } from "@/types/accion";
 
@@ -39,7 +40,7 @@ export function DeleteAccionDialog({ open, onOpenChange, onSuccess, accion }: De
       onOpenChange(false);
     } catch (error) {
       console.error("Error deleting accion:", error);
-      toast.error("Error al eliminar la acción");
+      toast.error(timeoutMessage(error, { write: true }) ?? "Error al eliminar la acción");
     } finally {
       setIsDeleting(false);
     }

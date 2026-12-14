@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { cancelRecepcion } from "@/services/recepciones.service";
 import type { Recepcion } from "@/types/recepcion";
 
@@ -53,7 +54,7 @@ export function AnularRecepcionDialog({ open, onOpenChange, recepcion, onSuccess
       onOpenChange(false);
     } catch (error) {
       console.error("Error canceling reception:", error);
-      toast.error("Error al anular la recepción");
+      toast.error(timeoutMessage(error, { write: true }) ?? "Error al anular la recepción");
     } finally {
       setIsLoading(false);
     }

@@ -16,6 +16,7 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { getSubvenciones } from "@/services/subvenciones.service";
 import type { Subvencion } from "@/types/subvencion";
 
@@ -42,7 +43,7 @@ export default function SubvencionesPage() {
       setTotalPages(result.totalPages);
     } catch (error) {
       console.error("Error loading subvenciones:", error);
-      toast.error("Error al cargar subvenciones");
+      toast.error(timeoutMessage(error) ?? "Error al cargar subvenciones");
     } finally {
       setIsLoading(false);
     }

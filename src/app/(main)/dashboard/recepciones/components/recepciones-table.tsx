@@ -46,6 +46,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { cn } from "@/lib/utils";
 import { getAllRecepciones, getRecepcionById, getRecepcionFileUrl } from "@/services/recepciones.service";
 import { getRequirentes } from "@/services/requirentes.service";
@@ -192,7 +193,7 @@ export function RecepcionesTable({ currentUser }: RecepcionesTableProps) {
       setRecepcionesData(result);
     } catch (error) {
       console.error(error);
-      toast.error("Error al cargar recepciones");
+      toast.error(timeoutMessage(error) ?? "Error al cargar recepciones");
     } finally {
       setIsLoading(false);
     }
@@ -218,7 +219,7 @@ export function RecepcionesTable({ currentUser }: RecepcionesTableProps) {
       setViewingRecepcion(fullRecepcion);
     } catch (error) {
       console.error(error);
-      toast.error("Error al cargar el detalle de la compra");
+      toast.error(timeoutMessage(error) ?? "Error al cargar el detalle de la compra");
     } finally {
       setLoadingDetailId(null);
     }
@@ -231,7 +232,7 @@ export function RecepcionesTable({ currentUser }: RecepcionesTableProps) {
       setEditingRecepcion(fullRecepcion);
     } catch (error) {
       console.error(error);
-      toast.error("Error al cargar los detalles de la recepción para editar");
+      toast.error(timeoutMessage(error) ?? "Error al cargar los detalles de la recepción para editar");
     } finally {
       setLoadingDetailId(null);
     }

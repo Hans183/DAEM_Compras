@@ -21,6 +21,7 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { AuthContext } from "@/contexts/auth-context";
 import pb from "@/lib/pocketbase";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { cn } from "@/lib/utils";
 import { createCompra } from "@/services/compras.service";
 import { createFactura } from "@/services/facturas.service";
@@ -131,7 +132,7 @@ export function ManualSepCompraDialog({ open, onOpenChange, onSuccess, accion }:
         }
       } catch (error) {
         console.error("Error loading initial data:", error);
-        toast.error("Error al cargar datos iniciales");
+        toast.error(timeoutMessage(error) ?? "Error al cargar datos iniciales");
       } finally {
         setLoadingInitial(false);
       }
@@ -215,7 +216,7 @@ export function ManualSepCompraDialog({ open, onOpenChange, onSuccess, accion }:
       onOpenChange(false);
     } catch (error) {
       console.error("Error adding manual SEP compra:", error);
-      toast.error("Error al guardar la compra");
+      toast.error(timeoutMessage(error, { write: true }) ?? "Error al guardar la compra");
     } finally {
       setIsSaving(false);
     }

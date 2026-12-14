@@ -4,6 +4,9 @@ export const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST,
   port: Number(process.env.SMTP_PORT),
   secure: process.env.SMTP_SECURE === "true" || Number(process.env.SMTP_PORT) === 465, // Use explicit var or auto-detect based on port
+  connectionTimeout: 10_000,
+  greetingTimeout: 10_000,
+  socketTimeout: 20_000,
   auth: {
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASS,

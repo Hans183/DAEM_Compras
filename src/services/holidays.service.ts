@@ -29,7 +29,7 @@ export async function getHolidays(year: number): Promise<Holiday[]> {
   }
 
   try {
-    const response = await fetch(HOLIDAYS_API_URL);
+    const response = await fetch(HOLIDAYS_API_URL, { signal: AbortSignal.timeout(5000) });
     if (!response.ok) {
       throw new Error(`Failed to fetch holidays: ${response.statusText}`);
     }

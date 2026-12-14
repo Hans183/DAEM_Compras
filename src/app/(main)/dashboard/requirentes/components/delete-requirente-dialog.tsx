@@ -14,6 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { deleteRequirente } from "@/services/requirentes.service";
 import type { Requirente } from "@/types/requirente";
 
@@ -35,7 +36,7 @@ export function DeleteRequirenteDialog({ requirente, open, onOpenChange, onSucce
       onSuccess();
     } catch (error) {
       console.error("Error deleting requirente:", error);
-      toast.error("Error al eliminar la unidad requirente");
+      toast.error(timeoutMessage(error, { write: true }) ?? "Error al eliminar la unidad requirente");
     } finally {
       setIsDeleting(false);
     }

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { formatCurrency } from "@/lib/utils";
 import { deleteIngresoMensualSep } from "@/services/ingresos-mensuales-sep.service";
 import type { IngresoMensualSep } from "@/types/ingreso-mensual-sep";
@@ -36,7 +37,7 @@ export function IngresosMensualesSepTable({
       onRefresh();
     } catch (error) {
       console.error("Error deleting registro:", error);
-      toast.error("Error al eliminar el ingreso");
+      toast.error(timeoutMessage(error, { write: true }) ?? "Error al eliminar el ingreso");
     }
   };
 

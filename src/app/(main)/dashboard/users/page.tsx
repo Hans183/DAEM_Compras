@@ -16,6 +16,7 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { getUsers } from "@/services/users.service";
 import type { User } from "@/types/user";
 
@@ -42,7 +43,7 @@ export default function UsersPage() {
       setTotalPages(result.totalPages);
     } catch (error) {
       console.error("Error loading users:", error);
-      toast.error("Error al cargar usuarios");
+      toast.error(timeoutMessage(error) ?? "Error al cargar usuarios");
     } finally {
       setIsLoading(false);
     }

@@ -14,6 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { deleteUser } from "@/services/users.service";
 import type { User } from "@/types/user";
 
@@ -37,7 +38,7 @@ export function DeleteUserDialog({ user, open, onOpenChange, onSuccess }: Delete
     } catch (error) {
       const err = error as { message?: string };
       console.error("Error deleting user:", err);
-      toast.error(err.message || "Error al eliminar usuario");
+      toast.error(timeoutMessage(error, { write: true }) ?? (err.message || "Error al eliminar usuario"));
     } finally {
       setIsDeleting(false);
     }

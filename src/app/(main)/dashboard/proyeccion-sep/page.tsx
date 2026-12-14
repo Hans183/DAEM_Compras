@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAuth } from "@/hooks/use-auth";
 import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.client";
 import pb from "@/lib/pocketbase";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { FACTURAS_COLLECTION } from "@/services/facturas.service";
 import { getIngresosMensualesSep } from "@/services/ingresos-mensuales-sep.service";
 import { ORDENES_COMPRA_COLLECTION } from "@/services/ordenes-compra.service";
@@ -467,7 +468,7 @@ export default function ProyeccionSepPage() {
       dirtySync();
     } catch (error) {
       console.error("Error loading Proyeccion SEP data:", error);
-      toast.error("Error al cargar datos");
+      toast.error(timeoutMessage(error) ?? "Error al cargar datos");
     } finally {
       setLoading(false);
     }

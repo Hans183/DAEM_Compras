@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { cn } from "@/lib/utils";
 import { getAcciones } from "@/services/acciones.service";
 import { updateCompra } from "@/services/compras.service";
@@ -61,7 +62,7 @@ export function ComprasSepTable({ data, onDataChanged, showOC = true, showFactur
       onDataChanged();
     } catch (error) {
       console.error("Error updating compra:", error);
-      toast.error("Error al asignar la acción");
+      toast.error(timeoutMessage(error, { write: true }) ?? "Error al asignar la acción");
     }
   };
 

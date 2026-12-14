@@ -16,6 +16,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { timeoutMessage } from "@/lib/requests/timeouts";
 import { cn } from "@/lib/utils";
 import { getHolidays, type Holiday } from "@/services/holidays.service";
 import {
@@ -75,7 +76,7 @@ export function OrdenesCompraList({ compraId, onUpdate, canEdit }: OrdenesCompra
       setOrdenes(result.items);
     } catch (error) {
       console.error("Error loading OCs:", error);
-      toast.error("Error al cargar órdenes de compra");
+      toast.error(timeoutMessage(error) ?? "Error al cargar órdenes de compra");
     } finally {
       setIsLoading(false);
     }
@@ -130,7 +131,10 @@ export function OrdenesCompraList({ compraId, onUpdate, canEdit }: OrdenesCompra
       onUpdate();
     } catch (error) {
       console.error(editingOc ? "Error updating OC:" : "Error creating OC:", error);
-      toast.error(editingOc ? "Error al actualizar orden de compra" : "Error al crear orden de compra");
+      toast.error(
+        timeoutMessage(error, { write: true }) ??
+          (editingOc ? "Error al actualizar orden de compra" : "Error al crear orden de compra"),
+      );
     } finally {
       setIsCreating(false);
     }
@@ -181,7 +185,7 @@ export function OrdenesCompraList({ compraId, onUpdate, canEdit }: OrdenesCompra
     } catch (error) {
       const err = error as { message?: string };
       console.error("Error deleting orden de compra:", err);
-      toast.error(err.message || "Error al eliminar orden de compra");
+      toast.error(timeoutMessage(error, { write: true }) ?? (err.message || "Error al eliminar orden de compra"));
     } finally {
       setIsDeleting(null);
     }
