@@ -37,6 +37,7 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { useRequirentes, useSubvenciones, useUsers } from "@/hooks/queries/use-catalogs";
 import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
+import pb from "@/lib/pocketbase";
 import { queryOf } from "@/lib/query/collections";
 import { timeoutMessage } from "@/lib/requests/timeouts";
 import { sendInBackground } from "@/lib/send-in-background";
@@ -52,11 +53,10 @@ import { FacturasCompraList } from "./facturas-compra-list";
 import { OrdenesCompraList } from "./ordenes-compra-list";
 
 // El formulario se cierra sin esperar al correo
-function notificarComprador(datos: Parameters<typeof notifyBuyer>[0]) {
+function notificarComprador(compraId: string, numeroOrdinario: number) {
   sendInBackground(
-    () => notifyBuyer(datos),
-    () =>
-      toast.warning(`La compra N° ${datos.numeroOrdinario} se guardó, pero no se pudo avisar al comprador por correo.`),
+    () => notifyBuyer({ token: pb.authStore.token, compraId }),
+    () => toast.warning(`La compra N° ${numeroOrdinario} se guardó, pero no se pudo avisar al comprador por correo.`),
   );
 }
 
@@ -247,18 +247,8 @@ export function CompraDialog({
         toast.success("Compra actualizada exitosamente");
 
         if (data.comprador && data.comprador !== compra.comprador) {
-          const buyerEmail = result?.expand?.comprador?.email;
-          const buyerName = result?.expand?.comprador?.name || "Usuario";
-          const unitName = result?.expand?.unidad_requirente?.nombre || "Unidad Desconocida";
-
-          if (buyerEmail) {
-            notificarComprador({
-              email: buyerEmail,
-              buyerName: buyerName,
-              numeroOrdinario: data.numero_ordinario || 0,
-              unidadRequirente: unitName,
-              description: data.descripcion || "",
-            });
+          if (result?.expand?.comprador?.email) {
+            notificarComprador(result.id, data.numero_ordinario || 0);
           }
         }
       } else {
@@ -283,19 +273,8 @@ export function CompraDialog({
         toast.success("Compra creada exitosamente");
 
         if (data.comprador) {
-          const selectedBuyer = usuarios.find((u) => u.id === data.comprador);
-          const buyerEmail = selectedBuyer?.email;
-          const buyerName = selectedBuyer?.name || result?.expand?.comprador?.name || "Usuario";
-          const unitName = result?.expand?.unidad_requirente?.nombre || "Unidad Desconocida";
-
-          if (buyerEmail) {
-            notificarComprador({
-              email: buyerEmail,
-              buyerName: buyerName,
-              numeroOrdinario: data.numero_ordinario || 0,
-              unidadRequirente: unitName,
-              description: data.descripcion || "",
-            });
+          if (usuarios.find((u) => u.id === data.comprador)?.email) {
+            notificarComprador(result.id, data.numero_ordinario || 0);
           }
         }
       }

@@ -2,7 +2,9 @@ import PocketBase from "pocketbase";
 
 import { timeoutFor } from "./requests/timeouts";
 
-const pb = new PocketBase(process.env.NEXT_PUBLIC_POCKETBASE_URL || "https://apicompras.daemlu.cl");
+export const POCKETBASE_URL = process.env.NEXT_PUBLIC_POCKETBASE_URL || "https://apicompras.daemlu.cl";
+
+const pb = new PocketBase(POCKETBASE_URL);
 
 // Disable auto cancellation
 pb.autoCancellation(false);
