@@ -25,7 +25,7 @@ export async function sendTestEmail(to: string) {
     return result;
   } catch (error) {
     console.error("Failed to send test email:", error);
-    return { success: false, error };
+    return { success: false };
   }
 }
 
@@ -69,6 +69,6 @@ export async function notifyBuyer({
     return result;
   } catch (error) {
     console.error("Failed to send notification email:", error);
-    return { success: false, error };
+    return { success: false };
   }
 }

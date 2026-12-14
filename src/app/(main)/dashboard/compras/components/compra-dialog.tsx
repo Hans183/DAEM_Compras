@@ -35,6 +35,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { timeoutMessage } from "@/lib/requests/timeouts";
+import { sendInBackground } from "@/lib/send-in-background";
 import { cn } from "@/lib/utils";
 import { getAcciones } from "@/services/acciones.service";
 import { createCompra, getCompras, updateCompra } from "@/services/compras.service";
@@ -51,6 +52,15 @@ import { getAvailableEstados, getEditableFields, isFieldEditable } from "@/utils
 import { type CompraFormValues, createCompraFormSchema } from "../schemas/compra-form.schema";
 import { FacturasCompraList } from "./facturas-compra-list";
 import { OrdenesCompraList } from "./ordenes-compra-list";
+
+// El formulario se cierra sin esperar al correo
+function notificarComprador(datos: Parameters<typeof notifyBuyer>[0]) {
+  sendInBackground(
+    () => notifyBuyer(datos),
+    () =>
+      toast.warning(`La compra N° ${datos.numeroOrdinario} se guardó, pero no se pudo avisar al comprador por correo.`),
+  );
+}
 
 interface CompraDialogProps {
   compra?: Compra;
@@ -287,7 +297,7 @@ export function CompraDialog({
           const unitName = result?.expand?.unidad_requirente?.nombre || "Unidad Desconocida";
 
           if (buyerEmail) {
-            await notifyBuyer({
+            notificarComprador({
               email: buyerEmail,
               buyerName: buyerName,
               numeroOrdinario: data.numero_ordinario || 0,
@@ -324,7 +334,7 @@ export function CompraDialog({
           const unitName = result?.expand?.unidad_requirente?.nombre || "Unidad Desconocida";
 
           if (buyerEmail) {
-            await notifyBuyer({
+            notificarComprador({
               email: buyerEmail,
               buyerName: buyerName,
               numeroOrdinario: data.numero_ordinario || 0,

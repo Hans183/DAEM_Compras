@@ -32,6 +32,6 @@ export const sendMail = async ({ to, subject, html }: { to: string; subject: str
       user: !!process.env.SMTP_USER,
       pass: !!process.env.SMTP_PASS,
     });
-    return { success: false, error };
+    return { success: false };
   }
 };

@@ -1,10 +1,9 @@
-import assert from "node:assert/strict";
-import { createServer } from "node:http";
-import test from "node:test";
-
 import PocketBase from "pocketbase";
 
 import { getErrorMessage, isTimeout, timeoutFor, timeoutMessage } from "../src/lib/requests/timeouts.ts";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import test from "node:test";
 
 const LECTURA = "El servidor tardó demasiado. Inténtalo de nuevo.";
 const ESCRITURA = "No se pudo confirmar el guardado a tiempo. Revisa si quedó guardado antes de reintentar.";
@@ -30,7 +29,9 @@ test("mensaje según lectura, escritura u otro error", () => {
 });
 
 test("reconoce el tiempo agotado tal como lo entrega PocketBase", async () => {
-  const server = createServer(() => {}); // nunca responde
+  const server = createServer(() => {
+    // nunca responde
+  });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const pb = new PocketBase(`http://127.0.0.1:${server.address().port}`);
   pb.beforeSend = (url, options) => ({ url, options: { ...options, signal: AbortSignal.timeout(50) } });
