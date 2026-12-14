@@ -40,7 +40,6 @@ export function CompraSheet({ compra, currentUser, linkedOcId }: CompraSheetProp
   const { user: authUser } = useAuth();
   const effectiveUser = currentUser ?? authUser;
   const [isRecepcionDialogOpen, setIsRecepcionDialogOpen] = useState(false);
-  const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [latestRecepcion, setLatestRecepcion] = useState<Recepcion | null>(null);
 
   const showPresupuesto = canViewPresupuesto(effectiveUser?.role);
@@ -218,7 +217,7 @@ export function CompraSheet({ compra, currentUser, linkedOcId }: CompraSheetProp
           )}
         </div>
         <div className="rounded-md bg-background">
-          <RecepcionesList compraId={compra.id} refreshTrigger={refreshTrigger} latestRecepcion={latestRecepcion} />
+          <RecepcionesList compraId={compra.id} latestRecepcion={latestRecepcion} />
         </div>
       </div>
 
@@ -249,7 +248,6 @@ export function CompraSheet({ compra, currentUser, linkedOcId }: CompraSheetProp
             if (newRecepcion) {
               setLatestRecepcion(newRecepcion);
             }
-            setRefreshTrigger((prev) => prev + 1);
           }}
         />
       )}

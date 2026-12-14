@@ -19,13 +19,14 @@ const QUERY_COLLECTIONS = {
   recepciones: ["recepciones", "recepcion_detalles", "compras", "ordenes_compra"],
   facturas: ["facturas"],
   ordenes: ["ordenes_compra"],
-  historial: ["historial_compras"],
+  historial: ["historial_compras", "compras"],
   acciones: ["acciones", "compras", "ordenes_compra", "dimension", "requirente"],
   "rrhh-sep": ["sep_rrhh", "requirente"],
   "ingresos-sep": ["ingresos_mensuales_sep", "sep_rrhh", "requirente"],
   "porcentaje-rrhh": ["ingresos_mensuales_sep", "sep_rrhh", "requirente"],
   dashboard: ["compras", "ordenes_compra", "requirente", "users", "suvenciones"],
-  proyeccion: SEP,
+  // La proyección sincroniza `proyeccion_sep` mientras se calcula: invalidarse con eso sería un bucle si fallara
+  proyeccion: SEP.filter((collection) => collection !== "proyeccion_sep"),
   "reporte-sep": SEP,
 };
 

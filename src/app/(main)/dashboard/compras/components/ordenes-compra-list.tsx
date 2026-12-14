@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { CalendarIcon, ExternalLink, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -16,6 +17,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
+import { queryOf } from "@/lib/query/collections";
 import { timeoutMessage } from "@/lib/requests/timeouts";
 import { cn } from "@/lib/utils";
 import { getHolidays, type Holiday } from "@/services/holidays.service";
@@ -49,8 +52,6 @@ interface OrdenesCompraListProps {
 }
 
 export function OrdenesCompraList({ compraId, onUpdate, canEdit }: OrdenesCompraListProps) {
-  const [ordenes, setOrdenes] = useState<OrdenCompra[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [holidays, setHolidays] = useState<Holiday[]>([]);
@@ -70,17 +71,16 @@ export function OrdenesCompraList({ compraId, onUpdate, canEdit }: OrdenesCompra
 
   // Watch values for live calculation in form
 
-  const loadOrdenes = useCallback(async () => {
-    try {
-      const result = await getOrdenesByCompra(compraId);
-      setOrdenes(result.items);
-    } catch (error) {
-      console.error("Error loading OCs:", error);
-      toast.error(timeoutMessage(error) ?? "Error al cargar órdenes de compra");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [compraId]);
+  const ordenesQuery = useQuery({
+    ...queryOf("ordenes", compraId),
+    queryFn: () => getOrdenesByCompra(compraId),
+    enabled: !!compraId,
+  });
+  const ordenes = ordenesQuery.data?.items ?? [];
+  const isLoading = ordenesQuery.isLoading;
+  useLoadErrorToast(ordenesQuery.error, "Error al cargar órdenes de compra");
+  // La escritura ya vuelve a pedir la lista: aquí solo se espera esa misma petición
+  const reload = () => ordenesQuery.refetch({ cancelRefetch: false });
 
   useEffect(() => {
     const fetchHolidays = async () => {
@@ -90,12 +90,6 @@ export function OrdenesCompraList({ compraId, onUpdate, canEdit }: OrdenesCompra
     };
     fetchHolidays();
   }, []);
-
-  useEffect(() => {
-    if (compraId) {
-      loadOrdenes();
-    }
-  }, [compraId, loadOrdenes]);
 
   // ... existing functions (onSubmit, handleEditClick, handleCancelEdit, handleDelete) ...
 
@@ -127,7 +121,7 @@ export function OrdenesCompraList({ compraId, onUpdate, canEdit }: OrdenesCompra
         oc_valor: 0,
         plazo_entrega: undefined,
       });
-      await loadOrdenes();
+      await reload();
       onUpdate();
     } catch (error) {
       console.error(editingOc ? "Error updating OC:" : "Error creating OC:", error);
@@ -180,7 +174,7 @@ export function OrdenesCompraList({ compraId, onUpdate, canEdit }: OrdenesCompra
     try {
       await deleteOrdenCompra(id);
       toast.success("Orden de compra eliminada");
-      await loadOrdenes();
+      await reload();
       onUpdate();
     } catch (error) {
       const err = error as { message?: string };

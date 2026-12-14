@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -13,6 +14,8 @@ import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
+import { queryOf } from "@/lib/query/collections";
 import { timeoutMessage } from "@/lib/requests/timeouts";
 import {
   createFactura,
@@ -39,8 +42,6 @@ interface FacturasCompraListProps {
 }
 
 export function FacturasCompraList({ compraId, onUpdate, canEdit }: FacturasCompraListProps) {
-  const [facturas, setFacturas] = useState<Factura[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [editingFactura, setEditingFactura] = useState<Factura | null>(null);
@@ -54,21 +55,16 @@ export function FacturasCompraList({ compraId, onUpdate, canEdit }: FacturasComp
     },
   });
 
-  const loadFacturas = useCallback(async () => {
-    try {
-      const result = await getFacturasByCompra(compraId);
-      setFacturas(result.items);
-    } catch (error) {
-      console.error("Error loading facturas:", error);
-      toast.error(timeoutMessage(error) ?? "Error al cargar facturas");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [compraId]);
-
-  useEffect(() => {
-    if (compraId) loadFacturas();
-  }, [compraId, loadFacturas]);
+  const facturasQuery = useQuery({
+    ...queryOf("facturas", compraId),
+    queryFn: () => getFacturasByCompra(compraId),
+    enabled: !!compraId,
+  });
+  const facturas = facturasQuery.data?.items ?? [];
+  const isLoading = facturasQuery.isLoading;
+  useLoadErrorToast(facturasQuery.error, "Error al cargar facturas");
+  // La escritura ya vuelve a pedir la lista: aquí solo se espera esa misma petición
+  const reload = () => facturasQuery.refetch({ cancelRefetch: false });
 
   const onSubmit = async (data: FacturaFormValues) => {
     setIsSaving(true);
@@ -82,7 +78,7 @@ export function FacturasCompraList({ compraId, onUpdate, canEdit }: FacturasComp
         toast.success("Factura agregada");
       }
       form.reset({ factura: "", monto: 0, fecha: new Date().toISOString().split("T")[0] });
-      await loadFacturas();
+      await reload();
       onUpdate?.();
     } catch (error) {
       console.error("Error saving factura:", error);
@@ -111,7 +107,7 @@ export function FacturasCompraList({ compraId, onUpdate, canEdit }: FacturasComp
     try {
       await deleteFactura(id);
       toast.success("Factura eliminada");
-      await loadFacturas();
+      await reload();
       onUpdate?.();
     } catch (error) {
       console.error("Error deleting factura:", error);

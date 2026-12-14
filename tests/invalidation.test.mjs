@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 
+import { queryOf } from "../src/lib/query/collections.ts";
 import {
   collectionFromUrl,
   fetchNotifyingWrites,
@@ -55,4 +56,8 @@ test("avisa tras cada escritura, también si falla, y nunca al leer", async () =
   );
   await assert.rejects(vencida(`${base}/facturas/records/1`, { method: "DELETE" }));
   assert.deepEqual(avisos, ["compras", "facturas"]);
+});
+
+test("la proyección no se vuelve a pedir por las escrituras que ella misma hace al sincronizar", () => {
+  assert.ok(!queryOf("proyeccion").meta.collections.includes("proyeccion_sep"));
 });

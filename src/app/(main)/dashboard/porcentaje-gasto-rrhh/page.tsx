@@ -1,17 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
 import { useAuth } from "@/hooks/use-auth";
-import { timeoutMessage } from "@/lib/requests/timeouts";
+import { queryOf } from "@/lib/query/collections";
 import { getIngresosMensualesSep } from "@/services/ingresos-mensuales-sep.service";
 import { getRequirentes } from "@/services/requirentes.service";
 import { getRrhhSepList } from "@/services/rrhh-sep.service";
 import type { Mes } from "@/types/ingreso-mensual-sep";
-import type { Requirente } from "@/types/requirente";
 import { MONTHS } from "@/types/rrhh-sep";
 
 import { PorcentajeGastoRrhhTable } from "./components/porcentaje-gasto-rrhh-table";
@@ -45,83 +45,81 @@ const CUSTOM_ORDER = [
 
 export default function PorcentajeGastoRrhhPage() {
   const { user } = useAuth();
-  const [loading, setLoading] = useState(true);
-  const [schools, setSchools] = useState<Requirente[]>([]);
-  const [rrhhData, setRrhhData] = useState<Record<string, number>>({});
-  const [ingresosData, setIngresosData] = useState<Record<string, number>>({});
 
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [selectedMonth, setSelectedMonth] = useState<string>(MONTHS[new Date().getMonth()]);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      // Ejecutar las 3 consultas en paralelo en lugar de secuencialmente
-      const [schoolsResult, rrhhResult, ingresosResult] = await Promise.all([
-        getRequirentes({
-          perPage: 500,
-          sep_filter: true,
-          active_filter: true,
-          sort: "nombre",
-        }),
-        getRrhhSepList({
-          perPage: 500,
-          anio_filter: selectedYear,
-          mes_filter: selectedMonth,
-        }),
-        getIngresosMensualesSep({
-          perPage: 500,
-          anio: selectedYear,
-          mes: selectedMonth as Mes,
-        }),
-      ]);
+  const restrictedTo = user?.role.includes("Observador") ? (user.dependencia ?? "") : null;
 
-      const getOrderIndex = (name: string) => {
-        const lowerName = name.toLowerCase();
-        const targetIndex = CUSTOM_ORDER.findIndex((ordered) => {
-          const lowerOrdered = ordered.toLowerCase().replace(/\./g, "");
-          const cleanName = lowerName.replace(/\./g, "");
-          if (cleanName.includes(lowerOrdered) || lowerOrdered.includes(cleanName)) return true;
-          return false;
-        });
-        return targetIndex === -1 ? 999 : targetIndex;
-      };
+  const loadData = async () => {
+    // Ejecutar las 3 consultas en paralelo en lugar de secuencialmente
+    const [schoolsResult, rrhhResult, ingresosResult] = await Promise.all([
+      getRequirentes({
+        perPage: 500,
+        sep_filter: true,
+        active_filter: true,
+        sort: "nombre",
+      }),
+      getRrhhSepList({
+        perPage: 500,
+        anio_filter: selectedYear,
+        mes_filter: selectedMonth,
+      }),
+      getIngresosMensualesSep({
+        perPage: 500,
+        anio: selectedYear,
+        mes: selectedMonth as Mes,
+      }),
+    ]);
 
-      const sortedSchools = [...schoolsResult.items]
-        .filter((school) => {
-          if (user?.role.includes("Observador")) {
-            return school.id === user.dependencia;
-          }
-          return true;
-        })
-        .sort((a, b) => {
-          return getOrderIndex(a.nombre) - getOrderIndex(b.nombre);
-        });
-
-      setSchools(sortedSchools);
-
-      const rrhhMap: Record<string, number> = {};
-      rrhhResult.items.forEach((item) => {
-        rrhhMap[item.escuelas] = (rrhhMap[item.escuelas] || 0) + item.total;
+    const getOrderIndex = (name: string) => {
+      const lowerName = name.toLowerCase();
+      const targetIndex = CUSTOM_ORDER.findIndex((ordered) => {
+        const lowerOrdered = ordered.toLowerCase().replace(/\./g, "");
+        const cleanName = lowerName.replace(/\./g, "");
+        if (cleanName.includes(lowerOrdered) || lowerOrdered.includes(cleanName)) return true;
+        return false;
       });
-      setRrhhData(rrhhMap);
+      return targetIndex === -1 ? 999 : targetIndex;
+    };
 
-      const ingresosMap: Record<string, number> = {};
-      ingresosResult.items.forEach((item) => {
-        ingresosMap[item.requirente] = (ingresosMap[item.requirente] || 0) + item.total_reflejar;
+    const sortedSchools = [...schoolsResult.items]
+      .filter((school) => {
+        if (user?.role.includes("Observador")) {
+          return school.id === user.dependencia;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        return getOrderIndex(a.nombre) - getOrderIndex(b.nombre);
       });
-      setIngresosData(ingresosMap);
-    } catch (error) {
-      console.error("Error loading Porcentaje Gasto RRHH data:", error);
-      toast.error(timeoutMessage(error) ?? "Error al cargar datos");
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedYear, selectedMonth, user?.dependencia, user?.role.includes]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+    const rrhhMap: Record<string, number> = {};
+    rrhhResult.items.forEach((item) => {
+      rrhhMap[item.escuelas] = (rrhhMap[item.escuelas] || 0) + item.total;
+    });
+
+    const ingresosMap: Record<string, number> = {};
+    ingresosResult.items.forEach((item) => {
+      ingresosMap[item.requirente] = (ingresosMap[item.requirente] || 0) + item.total_reflejar;
+    });
+
+    return { schools: sortedSchools, rrhhData: rrhhMap, ingresosData: ingresosMap };
+  };
+
+  const {
+    data,
+    isPending: loading,
+    error,
+  } = useQuery({
+    ...queryOf("porcentaje-rrhh", selectedYear, selectedMonth, restrictedTo),
+    queryFn: loadData,
+    enabled: !!user,
+  });
+  useLoadErrorToast(error, "Error al cargar datos");
+  const schools = data?.schools ?? [];
+  const rrhhData = data?.rrhhData ?? {};
+  const ingresosData = data?.ingresosData ?? {};
 
   return (
     <div className="flex min-w-0 max-w-full flex-col gap-6 overflow-hidden">

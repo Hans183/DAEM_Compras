@@ -1,20 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
+import { useQuery } from "@tanstack/react-query";
 import { Calendar as CalendarIcon, Check, ChevronsUpDown, RotateCw } from "lucide-react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useRequirentes } from "@/hooks/queries/use-catalogs";
+import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
 import { useAuth } from "@/hooks/use-auth";
-import { timeoutMessage } from "@/lib/requests/timeouts";
+import { queryOf } from "@/lib/query/collections";
 import { cn } from "@/lib/utils";
-import { getSepSchoolReport, type SchoolSepKpis } from "@/services/reports.service";
-import { getRequirentes } from "@/services/requirentes.service";
-import type { Requirente } from "@/types/requirente";
+import { getSepSchoolReport } from "@/services/reports.service";
 
 import { SepSchoolEvolutionChart, SepSchoolEvolutionChartSkeleton } from "./components/sep-school-evolution-chart";
 import { SepSchoolKpiCards, SepSchoolKpiCardsSkeleton } from "./components/sep-school-kpi-cards";
@@ -24,9 +24,6 @@ export default function SepReportPage() {
   const { user } = useAuth();
   const isObservador = user?.role.includes("Observador");
 
-  const [schools, setSchools] = useState<Requirente[]>([]);
-  const [schoolsLoading, setSchoolsLoading] = useState(true);
-
   // Filters
   const currentYear = new Date().getFullYear();
   const [year, setYear] = useState(currentYear);
@@ -34,50 +31,27 @@ export default function SepReportPage() {
   const [openCombobox, setOpenCombobox] = useState(false);
 
   // Data
-  const [kpis, setKpis] = useState<SchoolSepKpis | null>(null);
-  const [loading, setLoading] = useState(false);
 
-  // Load schools
+  const schoolsQuery = useRequirentes({ perPage: 500, sort: "nombre", sep_filter: true });
+  const allSchools = schoolsQuery.data?.items ?? [];
+  const schools = isObservador && user?.dependencia ? allSchools.filter((s) => s.id === user.dependencia) : allSchools;
+  const schoolsLoading = schoolsQuery.isPending;
+
+  // La sesión puede llegar después del primer render
   useEffect(() => {
-    setSchoolsLoading(true);
-    getRequirentes({ perPage: 500, sort: "nombre", sep_filter: true })
-      .then((data) => {
-        let items = data.items;
-        if (isObservador && user?.dependencia) {
-          items = items.filter((s) => s.id === user.dependencia);
-        }
-        setSchools(items);
-
-        // Auto-select if Observador or only one school
-        if (isObservador && user?.dependencia) {
-          setSchoolId(user.dependencia);
-        }
-      })
-      .finally(() => setSchoolsLoading(false));
+    if (isObservador && user?.dependencia) setSchoolId(user.dependencia);
   }, [isObservador, user?.dependencia]);
 
   const selectedSchool = schools.find((s) => s.id === schoolId);
 
-  const loadData = useCallback(async () => {
-    if (!schoolId || !selectedSchool) return;
-
-    setLoading(true);
-    try {
-      const data = await getSepSchoolReport(schoolId, selectedSchool.nombre, year);
-      setKpis(data);
-    } catch (error) {
-      console.error(error);
-      toast.error(timeoutMessage(error) ?? "Error al cargar reporte SEP del establecimiento");
-    } finally {
-      setLoading(false);
-    }
-  }, [schoolId, selectedSchool, year]);
-
-  useEffect(() => {
-    if (schoolId && selectedSchool) {
-      loadData();
-    }
-  }, [loadData, schoolId, selectedSchool]);
+  const reportQuery = useQuery({
+    ...queryOf("reporte-sep", schoolId, selectedSchool?.nombre, year),
+    queryFn: () => getSepSchoolReport(schoolId, selectedSchool?.nombre ?? "", year),
+    enabled: !!selectedSchool,
+  });
+  const kpis = reportQuery.data;
+  const loading = reportQuery.isLoading;
+  useLoadErrorToast(schoolsQuery.error ?? reportQuery.error, "Error al cargar reporte SEP del establecimiento");
 
   return (
     <div className="flex flex-col gap-6 p-6">
@@ -115,10 +89,10 @@ export default function SepReportPage() {
               variant="ghost"
               size="sm"
               className="h-8 px-2 text-muted-foreground hover:text-foreground"
-              onClick={loadData}
-              disabled={loading}
+              onClick={() => reportQuery.refetch()}
+              disabled={reportQuery.isFetching}
             >
-              <RotateCw className={cn("h-4 w-4", loading && "animate-spin")} />
+              <RotateCw className={cn("h-4 w-4", reportQuery.isFetching && "animate-spin")} />
             </Button>
           )}
         </div>

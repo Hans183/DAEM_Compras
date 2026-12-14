@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
+import { useQuery } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import {
   Calendar,
@@ -19,61 +20,32 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { queryOf } from "@/lib/query/collections";
 import { getRecepcionesByCompra, getRecepcionFileUrl } from "@/services/recepciones.service";
 import type { Recepcion } from "@/types/recepcion";
 
 interface RecepcionesListProps {
   compraId: string;
-  refreshTrigger?: number; // Prop to trigger refresh from parent
   latestRecepcion?: Recepcion | null;
 }
 
-export function RecepcionesList({ compraId, refreshTrigger = 0, latestRecepcion }: RecepcionesListProps) {
-  const [recepciones, setRecepciones] = useState<Recepcion[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+export function RecepcionesList({ compraId, latestRecepcion }: RecepcionesListProps) {
   const [expandedIds, setExpandedIds] = useState<string[]>([]);
 
-  const fetchRecepciones = useCallback(
-    async (isSilent = false) => {
-      if (!isSilent) {
-        setIsLoading(true);
-      }
-      try {
-        const data = await getRecepcionesByCompra(compraId);
-        setRecepciones(data);
-        if (data.length > 0) {
-          setExpandedIds((prev) => (prev.includes(data[0].id) ? prev : [data[0].id, ...prev]));
-        }
-      } catch (error) {
-        console.error("Error fetching recepciones:", error);
-      } finally {
-        if (!isSilent) {
-          setIsLoading(false);
-        }
-      }
-    },
-    [compraId],
-  );
+  const { data = [], isLoading } = useQuery({
+    ...queryOf("recepciones", "compra", compraId),
+    queryFn: () => getRecepcionesByCompra(compraId),
+    enabled: !!compraId,
+  });
+  // La recién creada se muestra sin esperar a que la lista vuelva del servidor
+  const isMissing =
+    !!latestRecepcion && latestRecepcion.compra === compraId && !data.some((r) => r.id === latestRecepcion.id);
+  const recepciones = isMissing ? [latestRecepcion, ...data] : data;
 
+  const firstId = recepciones[0]?.id;
   useEffect(() => {
-    if (compraId) {
-      fetchRecepciones(refreshTrigger > 0);
-    }
-  }, [compraId, refreshTrigger, fetchRecepciones]);
-
-  useEffect(() => {
-    if (latestRecepcion && latestRecepcion.compra === compraId) {
-      setRecepciones((prev) => {
-        const exists = prev.some((r) => r.id === latestRecepcion.id);
-        if (exists) {
-          return prev.map((r) => (r.id === latestRecepcion.id ? latestRecepcion : r));
-        }
-        return [latestRecepcion, ...prev];
-      });
-      setExpandedIds((prev) => (prev.includes(latestRecepcion.id) ? prev : [latestRecepcion.id, ...prev]));
-      setIsLoading(false);
-    }
-  }, [latestRecepcion, compraId]);
+    if (firstId) setExpandedIds((prev) => (prev.includes(firstId) ? prev : [firstId, ...prev]));
+  }, [firstId]);
 
   const toggleExpand = (id: string) => {
     setExpandedIds((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));

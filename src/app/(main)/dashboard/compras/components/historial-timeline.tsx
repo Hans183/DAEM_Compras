@@ -1,35 +1,24 @@
-import { useEffect, useState } from "react";
-
+import { useQuery } from "@tanstack/react-query";
 import { format, formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
 import { Loader2 } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { queryOf } from "@/lib/query/collections";
 import { getHistorialByCompra } from "@/services/historial.service";
 import { getUserAvatarUrl } from "@/services/users.service";
-import type { HistorialCompra } from "@/types/historial";
 
 interface HistorialTimelineProps {
   compraId: string;
 }
 
 export function HistorialTimeline({ compraId }: HistorialTimelineProps) {
-  const [historial, setHistorial] = useState<HistorialCompra[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchHistorial = async () => {
-      setLoading(true);
-      const logs = await getHistorialByCompra(compraId);
-      setHistorial(logs);
-      setLoading(false);
-    };
-
-    if (compraId) {
-      fetchHistorial();
-    }
-  }, [compraId]);
+  const { data: historial = [], isLoading: loading } = useQuery({
+    ...queryOf("historial", compraId),
+    queryFn: () => getHistorialByCompra(compraId),
+    enabled: !!compraId,
+  });
 
   if (loading) {
     return (

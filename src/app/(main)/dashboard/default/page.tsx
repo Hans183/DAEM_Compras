@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   Calendar as CalendarIcon,
@@ -18,7 +19,9 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { type DashboardStats, getDashboardStats, STAGNATION_DAYS } from "@/services/dashboard.service";
+import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
+import { queryOf } from "@/lib/query/collections";
+import { getDashboardStats, STAGNATION_DAYS } from "@/services/dashboard.service";
 
 import { BuyersWorkloadChart } from "../_components/charts/buyers-workload-chart";
 import { OperationalFunnelChart } from "../_components/charts/operational-funnel-chart";
@@ -26,9 +29,6 @@ import { ProcessingTimeChart } from "../_components/charts/processing-time-chart
 import { SpendingBySubventionChart } from "../_components/charts/spending-by-subvention-chart";
 import { TopUnitsChart } from "../_components/charts/top-units-chart";
 import { VolumeTrendChart } from "../_components/charts/volume-trend-chart";
-
-// Caché en memoria por año para carga instantánea al volver a la vista
-const cachedDashboardStats: Record<number, DashboardStats> = {};
 
 const currencyFormatter = new Intl.NumberFormat("es-CL", {
   style: "currency",
@@ -39,36 +39,18 @@ const currencyFormatter = new Intl.NumberFormat("es-CL", {
 export default function DashboardPage() {
   const currentYear = new Date().getFullYear();
   const [year, setYear] = useState(currentYear);
-  const [stats, setStats] = useState<DashboardStats | null>(cachedDashboardStats[currentYear] ?? null);
-  const [loading, setLoading] = useState(!cachedDashboardStats[currentYear]);
   const [showStagnant, setShowStagnant] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    const cached = cachedDashboardStats[year];
-    if (cached) {
-      setStats(cached);
-      setLoading(false);
-    } else {
-      setLoading(true);
-    }
-
-    async function loadStats() {
-      try {
-        const data = await getDashboardStats(year);
-        cachedDashboardStats[year] = data;
-        if (active) setStats(data);
-      } catch (error) {
-        console.error("Error loading dashboard stats:", error);
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-    loadStats();
-    return () => {
-      active = false;
-    };
-  }, [year]);
+  const {
+    data: stats,
+    isPending: loading,
+    error,
+  } = useQuery({
+    ...queryOf("dashboard", year),
+    queryFn: () => getDashboardStats(year),
+    placeholderData: keepPreviousData,
+  });
+  useLoadErrorToast(error, "Error al cargar el tablero");
 
   if (loading && !stats) {
     return (
