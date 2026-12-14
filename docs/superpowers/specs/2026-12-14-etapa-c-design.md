@@ -1,6 +1,6 @@
 # Etapa C: sumas en la base e índices
 
-Fecha: 14-12-2026. Estado: pendiente de tu aprobación.
+Fecha: 14-12-2026. Estado: aprobado el 14-12-2026.
 
 ## Para qué
 
