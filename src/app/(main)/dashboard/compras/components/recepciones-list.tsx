@@ -4,17 +4,9 @@ import { useEffect, useState } from "react";
 
 import { useQuery } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
-import {
-  Calendar,
-  ChevronDown,
-  ChevronRight,
-  FileText,
-  Loader2,
-  Package,
-  Printer,
-  User as UserIcon,
-} from "lucide-react";
+import { Calendar, ChevronDown, ChevronRight, FileText, Package, Printer, User as UserIcon } from "lucide-react";
 
+import { TableSkeleton } from "@/components/skeletons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -52,11 +44,7 @@ export function RecepcionesList({ compraId, latestRecepcion }: RecepcionesListPr
   };
 
   if (isLoading) {
-    return (
-      <div className="flex justify-center p-4">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
+    return <TableSkeleton columns={4} rows={3} />;
   }
 
   if (recepciones.length === 0) {

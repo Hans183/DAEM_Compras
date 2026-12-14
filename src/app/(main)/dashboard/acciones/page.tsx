@@ -7,6 +7,7 @@ import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Calendar, Check, ChevronsUpDown, ClipboardList, Plus, Search, Users } from "lucide-react";
 
+import { TableSkeleton } from "@/components/skeletons";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Input } from "@/components/ui/input";
@@ -281,9 +282,7 @@ export default function AccionesPage() {
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center p-8">
-          <div className="text-muted-foreground">Cargando acciones...</div>
-        </div>
+        <TableSkeleton columns={8} />
       ) : (
         <>
           <AccionesTable

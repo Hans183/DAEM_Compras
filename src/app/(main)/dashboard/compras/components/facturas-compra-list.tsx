@@ -9,6 +9,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import * as z from "zod";
 
+import { TableSkeleton } from "@/components/skeletons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -118,11 +119,7 @@ export function FacturasCompraList({ compraId, onUpdate, canEdit }: FacturasComp
   const totalMonto = facturas.reduce((sum, f) => sum + f.monto, 0);
 
   if (isLoading) {
-    return (
-      <div className="flex justify-center p-4">
-        <Loader2 className="h-6 w-6 animate-spin" />
-      </div>
-    );
+    return <TableSkeleton columns={4} rows={3} />;
   }
 
   return (

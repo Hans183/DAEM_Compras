@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { format, formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
-import { Loader2 } from "lucide-react";
 
+import { TableSkeleton } from "@/components/skeletons";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { queryOf } from "@/lib/query/collections";
@@ -21,11 +21,7 @@ export function HistorialTimeline({ compraId }: HistorialTimelineProps) {
   });
 
   if (loading) {
-    return (
-      <div className="flex justify-center p-4">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
+    return <TableSkeleton columns={2} rows={3} />;
   }
 
   if (historial.length === 0) {

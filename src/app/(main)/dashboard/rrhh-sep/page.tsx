@@ -5,6 +5,7 @@ import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 
+import { TableSkeleton } from "@/components/skeletons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -132,9 +133,7 @@ export default function RrhhSepPage() {
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center p-8">
-          <div className="text-muted-foreground">Cargando registros...</div>
-        </div>
+        <TableSkeleton columns={6} />
       ) : (
         <>
           <RrhhSepTable data={data?.items || []} isReadOnly={isObservador} />

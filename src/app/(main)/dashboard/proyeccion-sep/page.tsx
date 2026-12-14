@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 
 import { useQuery } from "@tanstack/react-query";
 
+import { TableSkeleton } from "@/components/skeletons";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
 import { useAuth } from "@/hooks/use-auth";
@@ -464,9 +465,7 @@ export default function ProyeccionSepPage() {
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center p-8">
-          <div className="text-muted-foreground">Cargando registros...</div>
-        </div>
+        <TableSkeleton columns={8} />
       ) : (
         <ProyeccionSepTable
           schools={filteredSchools}

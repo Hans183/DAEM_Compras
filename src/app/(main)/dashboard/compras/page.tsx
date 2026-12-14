@@ -8,6 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, Plus, Search } from "lucide-react";
 
+import { TableSkeleton } from "@/components/skeletons";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Input } from "@/components/ui/input";
@@ -286,9 +287,7 @@ export default function ComprasPage() {
       </div>
 
       {(authLoading || loading) && !comprasData ? (
-        <div className="flex items-center justify-center p-8">
-          <div className="text-muted-foreground">Cargando compras...</div>
-        </div>
+        <TableSkeleton columns={8} />
       ) : (
         <>
           <div className="relative">

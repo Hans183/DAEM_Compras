@@ -15,6 +15,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 
+import { CardsSkeleton, ChartSkeleton } from "@/components/skeletons";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -54,8 +55,9 @@ export default function DashboardPage() {
 
   if (loading && !stats) {
     return (
-      <div className="flex items-center justify-center p-8">
-        <div className="text-muted-foreground">Cargando tablero...</div>
+      <div className="flex flex-col gap-6 p-6">
+        <CardsSkeleton count={4} />
+        <ChartSkeleton />
       </div>
     );
   }

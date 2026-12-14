@@ -5,6 +5,7 @@ import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus, Search } from "lucide-react";
 
+import { TableSkeleton } from "@/components/skeletons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -68,9 +69,7 @@ export default function RequirentesPage() {
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center p-8">
-          <div className="text-muted-foreground">Cargando unidades requirentes...</div>
-        </div>
+        <TableSkeleton columns={5} />
       ) : (
         <>
           <RequirentesTable requirentes={requirentesData?.items || []} />

@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 
 import { useParams } from "next/navigation";
 
-import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { TableSkeleton } from "@/components/skeletons";
 import { timeoutMessage } from "@/lib/requests/timeouts";
 import { getRecepcionById } from "@/services/recepciones.service";
 import type { Recepcion } from "@/types/recepcion";
@@ -44,9 +44,9 @@ export default function RecepcionPrintPage() {
 
   if (isLoading) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <span className="ml-2">Preparando documento...</span>
+      <div className="space-y-4 p-8">
+        <p className="text-muted-foreground">Preparando documento...</p>
+        <TableSkeleton columns={4} />
       </div>
     );
   }

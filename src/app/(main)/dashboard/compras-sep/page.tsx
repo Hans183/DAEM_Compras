@@ -5,8 +5,9 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { AlertCircle, Loader2, X } from "lucide-react";
+import { AlertCircle, X } from "lucide-react";
 
+import { TableSkeleton } from "@/components/skeletons";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -132,11 +133,7 @@ export default function ComprasSepPage() {
 
   // While searching for ID (initial state)
   if (!sepSubvencionId) {
-    return (
-      <div className="flex h-full items-center justify-center p-6">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    );
+    return <TableSkeleton columns={8} />;
   }
 
   return (
@@ -236,9 +233,7 @@ export default function ComprasSepPage() {
       </div>
 
       {loading && !data ? (
-        <div className="flex h-64 items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin" />
-        </div>
+        <TableSkeleton columns={8} />
       ) : (
         <>
           <ComprasSepTable data={data?.items || []} showOC={showOC} showFacturas={showFacturas} />

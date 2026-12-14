@@ -3,8 +3,9 @@
 import { useState } from "react";
 
 import { useQuery } from "@tanstack/react-query";
-import { FileSpreadsheet, Loader2, Plus, Wallet } from "lucide-react";
+import { FileSpreadsheet, Plus, Wallet } from "lucide-react";
 
+import { TableSkeleton } from "@/components/skeletons";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useRequirentes } from "@/hooks/queries/use-catalogs";
@@ -320,9 +321,7 @@ export default function IngresosSepPage() {
       </div>
 
       {loading && !data ? (
-        <div className="flex h-64 items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
-        </div>
+        <TableSkeleton columns={8} />
       ) : (
         <div className="space-y-4">
           <IngresosMensualesSepTable

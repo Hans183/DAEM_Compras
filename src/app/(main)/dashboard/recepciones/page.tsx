@@ -1,7 +1,6 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
-
+import { TableSkeleton } from "@/components/skeletons";
 import { useAuth } from "@/hooks/use-auth";
 
 import { RecepcionesTable } from "./components/recepciones-table";
@@ -11,8 +10,8 @@ export default function RecepcionesPage() {
 
   if (loading) {
     return (
-      <div className="flex h-screen items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div className="p-6">
+        <TableSkeleton columns={8} />
       </div>
     );
   }
