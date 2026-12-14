@@ -24,7 +24,7 @@ import { UserDialog } from "./user-dialog";
 
 interface UsersTableProps {
   users: User[];
-  onUserUpdated: () => void;
+  onUserUpdated?: () => void;
 }
 
 export function UsersTable({ users, onUserUpdated }: UsersTableProps) {
@@ -117,7 +117,7 @@ export function UsersTable({ users, onUserUpdated }: UsersTableProps) {
           onOpenChange={(open) => !open && setEditingUser(null)}
           onSuccess={() => {
             setEditingUser(null);
-            onUserUpdated();
+            onUserUpdated?.();
           }}
         />
       )}
@@ -129,7 +129,7 @@ export function UsersTable({ users, onUserUpdated }: UsersTableProps) {
           onOpenChange={(open) => !open && setDeletingUser(null)}
           onSuccess={() => {
             setDeletingUser(null);
-            onUserUpdated();
+            onUserUpdated?.();
           }}
         />
       )}

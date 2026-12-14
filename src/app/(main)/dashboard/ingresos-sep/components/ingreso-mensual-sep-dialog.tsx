@@ -13,11 +13,10 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useRequirentes } from "@/hooks/queries/use-catalogs";
 import { timeoutMessage } from "@/lib/requests/timeouts";
 import { createIngresoMensualSep, updateIngresoMensualSep } from "@/services/ingresos-mensuales-sep.service";
-import { getRequirentes } from "@/services/requirentes.service";
 import type { IngresoMensualSep, Mes } from "@/types/ingreso-mensual-sep";
-import type { Requirente } from "@/types/requirente";
 
 const MESES: Mes[] = [
   "Saldo Inicial",
@@ -73,7 +72,6 @@ interface IngresoMensualSepDialogProps {
 
 export function IngresoMensualSepDialog({ open, onOpenChange, ingreso, onSuccess }: IngresoMensualSepDialogProps) {
   const [loading, setLoading] = useState(false);
-  const [requirentes, setRequirentes] = useState<Requirente[]>([]);
 
   const currentYear = new Date().getFullYear();
 
@@ -88,17 +86,8 @@ export function IngresoMensualSepDialog({ open, onOpenChange, ingreso, onSuccess
     },
   });
 
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        const result = await getRequirentes({ perPage: 100, sort: "nombre", sep_filter: true });
-        setRequirentes(result.items);
-      } catch (error) {
-        console.error("Error loading failover data:", error);
-      }
-    };
-    loadData();
-  }, []);
+  const { data: requirentesData } = useRequirentes({ perPage: 100, sort: "nombre", sep_filter: true }, open);
+  const requirentes = requirentesData?.items ?? [];
 
   useEffect(() => {
     if (open) {

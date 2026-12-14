@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 
 import Link from "next/link";
 
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Calendar, Check, ChevronsUpDown, ClipboardList, Plus, Search, Users } from "lucide-react";
-import type { ListResult } from "pocketbase";
 
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -20,161 +20,80 @@ import {
 } from "@/components/ui/pagination";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useRequirentes } from "@/hooks/queries/use-catalogs";
+import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
 import { useAuth } from "@/hooks/use-auth";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePageFor } from "@/hooks/use-page-for";
+import { queryOf } from "@/lib/query/collections";
 import { cn } from "@/lib/utils";
 import { getAcciones } from "@/services/acciones.service";
 import { getCompras } from "@/services/compras.service";
-import { getDimensiones, getSubdimenciones } from "@/services/dimensiones.service";
-import { getRequirentes } from "@/services/requirentes.service";
-import type { Accion } from "@/types/accion";
-import type { Compra } from "@/types/compra";
-import type { Dimension, Subdimencion } from "@/types/dimension";
-import type { Requirente } from "@/types/requirente";
 
 import { AccionDialog } from "./components/accion-dialog";
 import { AccionesPdfReport } from "./components/acciones-pdf-report";
 import { AccionesTable } from "./components/acciones-table";
 
-let cachedAccionesSchools: Requirente[] | null = null;
-let cachedAccionesDims: Dimension[] | null = null;
-
 export default function AccionesPage() {
   const { user } = useAuth();
-  const [data, setData] = useState<ListResult<Accion> | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
-  const [allCompras, setAllCompras] = useState<Compra[]>([]);
 
   // Filter states
-  const [establecimientos, setEstablecimientos] = useState<Requirente[]>(cachedAccionesSchools ?? []);
-  const [_dimensiones, setDimensiones] = useState<Dimension[]>(cachedAccionesDims ?? []);
-  const [_subdimenciones, setSubdimenciones] = useState<Subdimencion[]>([]);
-
   const [selectedEstablecimiento, setSelectedEstablecimiento] = useState<string>("");
   const [selectedDimension, _setSelectedDimension] = useState<string>("");
-  const [selectedSubdimencion, setSelectedSubdimencion] = useState<string>("");
+  const [selectedSubdimencion] = useState<string>("");
   const [openCombobox, setOpenCombobox] = useState(false);
 
-  // Load filter options
-  useEffect(() => {
-    if (cachedAccionesSchools && cachedAccionesDims) return;
-    const loadOptions = async () => {
-      try {
-        const [schoolsMsg, dimsMsg] = await Promise.all([
-          cachedAccionesSchools
-            ? Promise.resolve({ items: cachedAccionesSchools })
-            : getRequirentes({
-                perPage: 500,
-                sort: "nombre",
-                sep_filter: true,
-              }),
-          cachedAccionesDims ? Promise.resolve(cachedAccionesDims) : getDimensiones(),
-        ]);
-        cachedAccionesSchools = schoolsMsg.items;
-        cachedAccionesDims = dimsMsg;
-        setEstablecimientos(schoolsMsg.items);
-        setDimensiones(dimsMsg);
-      } catch (error) {
-        console.error("Error loading filter options:", error);
-      }
-    };
-    loadOptions();
-  }, []);
+  const { data: establecimientosData } = useRequirentes({ perPage: 500, sort: "nombre", sep_filter: true });
+  const establecimientos = establecimientosData?.items ?? [];
 
-  // Load subdimensions when dimension changes
-  useEffect(() => {
-    const loadSubs = async () => {
-      if (selectedDimension && selectedDimension !== "all") {
-        const subs = await getSubdimenciones(selectedDimension);
-        setSubdimenciones(subs);
-      } else {
-        setSubdimenciones([]);
-      }
-    };
-    loadSubs();
-  }, [selectedDimension]);
+  const debouncedSearch = useDebouncedValue(searchTerm);
+  const establishmentId = user?.role.includes("Observador")
+    ? user?.dependencia
+    : selectedEstablecimiento === "all"
+      ? ""
+      : selectedEstablecimiento;
+  const [page, setPage] = usePageFor(`${debouncedSearch}|${establishmentId}`);
 
-  // Cleanup subdimension selection if dimension changes
-  useEffect(() => {
-    if (selectedDimension === "all" || !selectedDimension) {
-      setSelectedSubdimencion("");
-    }
-  }, [selectedDimension]);
-
-  // Debounce search
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  useEffect(() => {
-    if (searchTerm === debouncedSearch) return;
-    const timer = setTimeout(() => setDebouncedSearch(searchTerm), 400);
-    return () => clearTimeout(timer);
-  }, [searchTerm, debouncedSearch]);
-
-  const [usageMap, setUsageMap] = useState<Record<string, number>>({});
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const isObservador = user?.role.includes("Observador");
-      const establishmentId = isObservador
-        ? user?.dependencia
-        : selectedEstablecimiento === "all"
-          ? ""
-          : selectedEstablecimiento;
-
-      const [accionesResult, comprasResult] = await Promise.all([
-        getAcciones({
-          page,
-          perPage: 30,
-          search: debouncedSearch,
-          establecimiento_filter: establishmentId,
-          dimension_filter: selectedDimension === "all" ? "" : selectedDimension,
-          subdimencion_filter: selectedSubdimencion === "all" ? "" : selectedSubdimencion,
-        }),
-        // Solo traer compras que tengan acción vinculada y con expansión liviana
-        getCompras({
-          perPage: 1000,
-          sort: "-created",
-          has_accion: true,
-          unidad_requirente_id: establishmentId || undefined,
-          expand: "unidad_requirente,ordenes_compra(compra)",
-        }),
-      ]);
-
-      setData(accionesResult);
-
-      // Calculate usage map
-      const map: Record<string, number> = {};
-      comprasResult.items.forEach((compra) => {
-        if (compra.accion) {
-          const totalOc =
-            compra.expand?.["ordenes_compra(compra)"]?.reduce((acc, oc) => acc + (oc.oc_valor || 0), 0) || 0;
-          if (!map[compra.accion]) map[compra.accion] = 0;
-          map[compra.accion] += totalOc;
-        }
-      });
-      setUsageMap(map);
-      setAllCompras(comprasResult.items);
-    } catch (error) {
-      console.error("Error loading acciones:", error);
-    } finally {
-      setLoading(false);
-    }
-  }, [
+  const params = {
     page,
-    debouncedSearch,
-    selectedEstablecimiento,
-    selectedDimension,
-    selectedSubdimencion,
-    user?.dependencia,
-    user?.role.includes,
-  ]);
+    perPage: 30,
+    search: debouncedSearch,
+    establecimiento_filter: establishmentId,
+    dimension_filter: selectedDimension === "all" ? "" : selectedDimension,
+    subdimencion_filter: selectedSubdimencion === "all" ? "" : selectedSubdimencion,
+  };
+  const accionesQuery = useQuery({
+    ...queryOf("acciones", "lista", params),
+    queryFn: () => getAcciones(params),
+    placeholderData: keepPreviousData,
+  });
+  // Solo compras con acción vinculada. Va aparte para no repetirla al paginar o buscar acciones
+  const comprasQuery = useQuery({
+    ...queryOf("acciones", "uso", establishmentId),
+    queryFn: () =>
+      getCompras({
+        perPage: 1000,
+        sort: "-created",
+        has_accion: true,
+        unidad_requirente_id: establishmentId || undefined,
+        expand: "unidad_requirente,ordenes_compra(compra)",
+      }),
+  });
+  useLoadErrorToast(accionesQuery.error ?? comprasQuery.error, "Error al cargar acciones");
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  const data = accionesQuery.data;
+  const loading = accionesQuery.isPending || comprasQuery.isPending;
+  const allCompras = comprasQuery.data?.items ?? [];
+  const usageMap: Record<string, number> = {};
+  for (const compra of allCompras) {
+    if (compra.accion) {
+      const totalOc = compra.expand?.["ordenes_compra(compra)"]?.reduce((acc, oc) => acc + (oc.oc_valor || 0), 0) || 0;
+      usageMap[compra.accion] = (usageMap[compra.accion] || 0) + totalOc;
+    }
+  }
 
   return (
     <div className="flex flex-col gap-8 p-6">
@@ -317,7 +236,14 @@ export default function AccionesPage() {
               </Popover>
             </div>
 
-            <Button className="w-[240px] font-semibold" size="lg" onClick={loadData}>
+            <Button
+              className="w-[240px] font-semibold"
+              size="lg"
+              onClick={() => {
+                accionesQuery.refetch();
+                comprasQuery.refetch();
+              }}
+            >
               CONSULTAR ACCIONES
             </Button>
 
@@ -341,7 +267,6 @@ export default function AccionesPage() {
             value={searchTerm}
             onChange={(e) => {
               setSearchTerm(e.target.value);
-              setPage(1);
             }}
             className="h-10 bg-muted/20 pr-10"
           />
@@ -365,7 +290,6 @@ export default function AccionesPage() {
             data={data?.items || []}
             usageMap={usageMap}
             allCompras={allCompras}
-            onDataChanged={loadData}
             isReadOnly={user?.role.includes("Observador")}
           />
 
@@ -409,7 +333,7 @@ export default function AccionesPage() {
         </>
       )}
 
-      <AccionDialog open={isCreateOpen} onOpenChange={setIsCreateOpen} onSuccess={loadData} />
+      <AccionDialog open={isCreateOpen} onOpenChange={setIsCreateOpen} onSuccess={() => setIsCreateOpen(false)} />
     </div>
   );
 }

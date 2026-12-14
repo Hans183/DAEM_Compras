@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus, Search } from "lucide-react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,47 +16,34 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
-import { timeoutMessage } from "@/lib/requests/timeouts";
+import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePageFor } from "@/hooks/use-page-for";
+import { queryOf } from "@/lib/query/collections";
 import { getSubvenciones } from "@/services/subvenciones.service";
-import type { Subvencion } from "@/types/subvencion";
 
 import { SubvencionDialog } from "./components/subvencion-dialog";
 import { SubvencionesTable } from "./components/subvenciones-table";
 
 export default function SubvencionesPage() {
-  const [subvenciones, setSubvenciones] = useState<Subvencion[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const debouncedSearch = useDebouncedValue(search);
+  const [currentPage, setCurrentPage] = usePageFor(debouncedSearch);
 
-  const loadSubvenciones = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const result = await getSubvenciones({
-        page: currentPage,
-        perPage: 10,
-        search,
-      });
-      setSubvenciones(result.items);
-      setTotalPages(result.totalPages);
-    } catch (error) {
-      console.error("Error loading subvenciones:", error);
-      toast.error(timeoutMessage(error) ?? "Error al cargar subvenciones");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [currentPage, search]);
-
-  useEffect(() => {
-    loadSubvenciones();
-  }, [loadSubvenciones]);
-
-  const handleSearchChange = (value: string) => {
-    setSearch(value);
-    setCurrentPage(1);
-  };
+  const params = { page: currentPage, perPage: 10, search: debouncedSearch };
+  const {
+    data,
+    isPending: isLoading,
+    error,
+  } = useQuery({
+    ...queryOf("subvenciones", params),
+    queryFn: () => getSubvenciones(params),
+    placeholderData: keepPreviousData,
+  });
+  useLoadErrorToast(error, "Error al cargar subvenciones");
+  const subvenciones = data?.items ?? [];
+  const totalPages = data?.totalPages ?? 1;
 
   return (
     <div className="space-y-6">
@@ -78,7 +65,7 @@ export default function SubvencionesPage() {
             placeholder="Buscar por nombre o descripción..."
             className="pl-8"
             value={search}
-            onChange={(e) => handleSearchChange(e.target.value)}
+            onChange={(e) => setSearch(e.target.value)}
           />
         </div>
       </div>
@@ -89,7 +76,7 @@ export default function SubvencionesPage() {
         </div>
       ) : (
         <>
-          <SubvencionesTable subvenciones={subvenciones} onSubvencionUpdated={loadSubvenciones} />
+          <SubvencionesTable subvenciones={subvenciones} />
 
           {totalPages > 1 && (
             <Pagination>
@@ -140,10 +127,7 @@ export default function SubvencionesPage() {
       <SubvencionDialog
         open={showCreateDialog}
         onOpenChange={setShowCreateDialog}
-        onSuccess={() => {
-          setShowCreateDialog(false);
-          loadSubvenciones();
-        }}
+        onSuccess={() => setShowCreateDialog(false)}
       />
     </div>
   );

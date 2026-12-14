@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -15,14 +16,14 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useDimensiones, useRequirentes } from "@/hooks/queries/use-catalogs";
+import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
+import { queryOf } from "@/lib/query/collections";
 import { timeoutMessage } from "@/lib/requests/timeouts";
 import { cn } from "@/lib/utils";
 import { createAccion, updateAccion } from "@/services/acciones.service";
-import { getDimensiones, getSubdimenciones } from "@/services/dimensiones.service";
-import { getRequirentes } from "@/services/requirentes.service";
+import { getSubdimenciones } from "@/services/dimensiones.service";
 import type { Accion } from "@/types/accion";
-import type { Dimension, Subdimencion } from "@/types/dimension";
-import type { Requirente } from "@/types/requirente";
 
 const formSchema = z.object({
   nombre: z.string().min(1, "El nombre es requerido"),
@@ -53,10 +54,6 @@ const parseCurrency = (value: string) => {
 
 export function AccionDialog({ open, onOpenChange, onSuccess, accionToEdit }: AccionDialogProps) {
   const [isSaving, setIsSaving] = useState(false);
-  const [dimensiones, setDimensiones] = useState<Dimension[]>([]);
-  const [requirentes, setRequirentes] = useState<Requirente[]>([]);
-  const [subdimenciones, setSubdimenciones] = useState<Subdimencion[]>([]);
-  const [_loadingDimensions, setLoadingDimensions] = useState(false);
   const [openCombobox, setOpenCombobox] = useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -73,44 +70,18 @@ export function AccionDialog({ open, onOpenChange, onSuccess, accionToEdit }: Ac
   // Watch dimension to filter subdimenciones
   const selectedDimension = form.watch("dimension");
 
-  // Load dimensions on mount
-  useEffect(() => {
-    const loadDocs = async () => {
-      setLoadingDimensions(true);
-      try {
-        const [dims, reqs] = await Promise.all([
-          getDimensiones(),
-          getRequirentes({ perPage: 500, sort: "nombre", sep_filter: true }),
-        ]);
-        setDimensiones(dims);
-        setRequirentes(reqs.items);
-      } catch (error) {
-        console.error("Error loading dimensions:", error);
-      } finally {
-        setLoadingDimensions(false);
-      }
-    };
-    if (open) {
-      loadDocs();
-    }
-  }, [open]);
+  const dimensionesQuery = useDimensiones(open);
+  const requirentesQuery = useRequirentes({ perPage: 500, sort: "nombre", sep_filter: true }, open);
+  const dimensiones = dimensionesQuery.data ?? [];
+  const requirentes = requirentesQuery.data?.items ?? [];
+  useLoadErrorToast(dimensionesQuery.error ?? requirentesQuery.error, "Error al cargar datos");
 
-  // Load subdimensions when dimension changes
-  useEffect(() => {
-    const loadSubs = async () => {
-      if (!selectedDimension) {
-        setSubdimenciones([]);
-        return;
-      }
-      try {
-        const subs = await getSubdimenciones(selectedDimension);
-        setSubdimenciones(subs);
-      } catch (error) {
-        console.error("Error loading subdimensions:", error);
-      }
-    };
-    loadSubs();
-  }, [selectedDimension]);
+  const { data: subdimenciones = [] } = useQuery({
+    ...queryOf("dimensiones", "sub", selectedDimension),
+    queryFn: () => getSubdimenciones(selectedDimension),
+    enabled: !!selectedDimension,
+    staleTime: 5 * 60_000,
+  });
 
   useEffect(() => {
     if (open) {

@@ -21,7 +21,7 @@ import { RequirenteDialog } from "./requirente-dialog";
 
 interface RequirentesTableProps {
   requirentes: Requirente[];
-  onRequirenteUpdated: () => void;
+  onRequirenteUpdated?: () => void;
 }
 
 export function RequirentesTable({ requirentes, onRequirenteUpdated }: RequirentesTableProps) {
@@ -95,7 +95,7 @@ export function RequirentesTable({ requirentes, onRequirenteUpdated }: Requirent
           onOpenChange={(open) => !open && setEditingRequirente(null)}
           onSuccess={() => {
             setEditingRequirente(null);
-            onRequirenteUpdated();
+            onRequirenteUpdated?.();
           }}
         />
       )}
@@ -107,7 +107,7 @@ export function RequirentesTable({ requirentes, onRequirenteUpdated }: Requirent
           onOpenChange={(open) => !open && setDeletingRequirente(null)}
           onSuccess={() => {
             setDeletingRequirente(null);
-            onRequirenteUpdated();
+            onRequirenteUpdated?.();
           }}
         />
       )}

@@ -20,7 +20,7 @@ import { SubvencionDialog } from "./subvencion-dialog";
 
 interface SubvencionesTableProps {
   subvenciones: Subvencion[];
-  onSubvencionUpdated: () => void;
+  onSubvencionUpdated?: () => void;
 }
 
 export function SubvencionesTable({ subvenciones, onSubvencionUpdated }: SubvencionesTableProps) {
@@ -90,7 +90,7 @@ export function SubvencionesTable({ subvenciones, onSubvencionUpdated }: Subvenc
           onOpenChange={(open) => !open && setEditingSubvencion(null)}
           onSuccess={() => {
             setEditingSubvencion(null);
-            onSubvencionUpdated();
+            onSubvencionUpdated?.();
           }}
         />
       )}
@@ -102,7 +102,7 @@ export function SubvencionesTable({ subvenciones, onSubvencionUpdated }: Subvenc
           onOpenChange={(open) => !open && setDeletingSubvencion(null)}
           onSuccess={() => {
             setDeletingSubvencion(null);
-            onSubvencionUpdated();
+            onSubvencionUpdated?.();
           }}
         />
       )}

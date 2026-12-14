@@ -5,8 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, Plus, Search } from "lucide-react";
-import type { ListResult } from "pocketbase";
 
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -21,14 +21,16 @@ import {
 } from "@/components/ui/pagination";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useRequirentes, useSubvenciones } from "@/hooks/queries/use-catalogs";
+import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
 import { useAuth } from "@/hooks/use-auth";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePageFor } from "@/hooks/use-page-for";
+import { queryOf } from "@/lib/query/collections";
 import { cn } from "@/lib/utils";
 import { getCompras } from "@/services/compras.service";
-import { getRequirenteById, getRequirentes } from "@/services/requirentes.service";
-import { getSubvenciones } from "@/services/subvenciones.service";
-import type { Compra, GetComprasParams } from "@/types/compra";
-import type { Requirente } from "@/types/requirente";
-import type { Subvencion } from "@/types/subvencion";
+import { getRequirenteById } from "@/services/requirentes.service";
+import type { GetComprasParams } from "@/types/compra";
 import { canCreateCompra } from "@/utils/permissions";
 
 import { ComprasTable } from "./components/compras-table";
@@ -37,33 +39,16 @@ const CompraDialog = dynamic(() => import("./components/compra-dialog").then((m)
   ssr: false,
 });
 
-// Caché en memoria de sesión para carga instantánea al volver a la vista
-let cachedInitialCompras: ListResult<Compra> | null = null;
-let cachedSubvenciones: Subvencion[] | null = null;
-let cachedRequirentesCompras: Requirente[] | null = null;
-
 export default function ComprasPage() {
   const searchParams = useSearchParams();
   const urlSearch = searchParams.get("search") || "";
 
-  const [comprasData, setComprasData] = useState<ListResult<Compra> | null>(urlSearch ? null : cachedInitialCompras);
-  const [loading, setLoading] = useState(urlSearch ? true : !cachedInitialCompras);
-  const [page, setPage] = useState(1);
-
   // Search states
   const [ordinarioSearch, setOrdinarioSearch] = useState("");
-  const [debouncedOrdinario, setDebouncedOrdinario] = useState("");
-
   const [globalSearch, setGlobalSearch] = useState(urlSearch);
-  const [debouncedGlobal, setDebouncedGlobal] = useState(urlSearch);
 
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
 
-  // Subventions state
-  const [subvenciones, setSubvenciones] = useState<Subvencion[]>(cachedSubvenciones ?? []);
-  // Requirentes state
-  const [requirentes, setRequirentes] = useState<Requirente[]>(cachedRequirentesCompras ?? []);
-  const [loadingRequirentes, setLoadingRequirentes] = useState(!cachedRequirentesCompras);
   const [openRequirenteCombobox, setOpenRequirenteCombobox] = useState(false);
 
   const { user, loading: authLoading } = useAuth();
@@ -86,114 +71,53 @@ export default function ComprasPage() {
     unidad_requirente_id: undefined,
   });
 
-  useEffect(() => {
-    if (authLoading) return;
+  const isObservador = user?.role?.includes("Observador");
+  const restrictedDependencia = isObservador ? user?.dependencia : undefined;
 
-    const fetchSubvenciones = async () => {
-      if (cachedSubvenciones) return;
-      try {
-        const result = await getSubvenciones({ perPage: 100, sort: "nombre" });
-        cachedSubvenciones = result.items;
-        setSubvenciones(result.items);
-      } catch (error) {
-        console.error("Error loading subvenciones:", error);
-      }
-    };
-    const fetchRequirentes = async () => {
-      const isObservador = user?.role?.includes("Observador");
-      const isRestricted = isObservador && !!user?.dependencia;
+  const { data: subvencionesData } = useSubvenciones({ perPage: 100, sort: "nombre" }, !authLoading);
+  const subvenciones = subvencionesData?.items ?? [];
 
-      if (!isRestricted && cachedRequirentesCompras) {
-        setRequirentes(cachedRequirentesCompras);
-        setLoadingRequirentes(false);
-        return;
-      }
+  // Un Observador con dependencia solo necesita la suya
+  const ownRequirente = useQuery({
+    ...queryOf("requirentes", "id", restrictedDependencia),
+    queryFn: () => getRequirenteById(restrictedDependencia as string),
+    enabled: !authLoading && !!restrictedDependencia,
+    staleTime: 5 * 60_000,
+  });
+  const allRequirentes = useRequirentes(
+    { perPage: 500, sort: "nombre" },
+    !authLoading && (!restrictedDependencia || ownRequirente.data === null),
+  );
+  const requirentes = ownRequirente.data ? [ownRequirente.data] : (allRequirentes.data?.items ?? []);
+  const loadingRequirentes = ownRequirente.isLoading || allRequirentes.isLoading;
 
-      setLoadingRequirentes(true);
-      try {
-        if (isRestricted && user?.dependencia) {
-          const req = await getRequirenteById(user.dependencia);
-          if (req) {
-            setRequirentes([req]);
-          } else {
-            const result = await getRequirentes({ perPage: 500, sort: "nombre" });
-            cachedRequirentesCompras = result.items;
-            setRequirentes(result.items);
-          }
-        } else {
-          const result = await getRequirentes({ perPage: 500, sort: "nombre" });
-          cachedRequirentesCompras = result.items;
-          setRequirentes(result.items);
-        }
-      } catch (error) {
-        console.error("Error loading requirentes:", error);
-      } finally {
-        setLoadingRequirentes(false);
-      }
-    };
-    fetchSubvenciones();
-    fetchRequirentes();
-  }, [authLoading, user?.role, user?.dependencia]);
+  const debouncedOrdinario = useDebouncedValue(ordinarioSearch);
+  const debouncedGlobal = useDebouncedValue(globalSearch);
+  const [page, setPage] = usePageFor(JSON.stringify([debouncedOrdinario, debouncedGlobal, filters]));
 
-  // Debounce Ordinario search
-  useEffect(() => {
-    if (ordinarioSearch === debouncedOrdinario) return;
-    const timer = setTimeout(() => {
-      setDebouncedOrdinario(ordinarioSearch);
-      setPage(1);
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [ordinarioSearch, debouncedOrdinario]);
-
-  // Debounce Global search
-  useEffect(() => {
-    if (globalSearch === debouncedGlobal) return;
-    const timer = setTimeout(() => {
-      setDebouncedGlobal(globalSearch);
-      setPage(1);
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [globalSearch, debouncedGlobal]);
-
-  const loadCompras = useCallback(async () => {
-    if (authLoading) return;
-    setLoading(true);
-    try {
-      const isObservador = user?.role?.includes("Observador");
-      const restrictedFilters = { ...filters };
-
-      // Si es observador y tiene dependencia asignada, filtramos por ella
-      if (isObservador && user?.dependencia) {
-        restrictedFilters.unidad_requirente_id = user.dependencia;
-      }
-
-      const hasColumnFilters = Object.values(restrictedFilters).some((v) => v !== undefined && v !== "");
-      const isDefaultQuery = page === 1 && !debouncedGlobal && !debouncedOrdinario && !hasColumnFilters;
-
-      const data = await getCompras({
-        page,
-        perPage: 30,
-        search: debouncedGlobal,
-        search_fields: ["descripcion", "oc"], // General search only in Description and OC
-        sort: "-created",
-        ...restrictedFilters,
-        // Override with top search if present
-        numero_ordinario: debouncedOrdinario || restrictedFilters.numero_ordinario,
-      });
-      if (isDefaultQuery) {
-        cachedInitialCompras = data;
-      }
-      setComprasData(data);
-    } catch (error) {
-      console.error("Error loading compras:", error);
-    } finally {
-      setLoading(false);
-    }
-  }, [page, debouncedOrdinario, debouncedGlobal, filters, user?.role, user?.dependencia, authLoading]);
-
-  useEffect(() => {
-    loadCompras();
-  }, [loadCompras]);
+  const params: GetComprasParams = {
+    page,
+    perPage: 30,
+    search: debouncedGlobal,
+    search_fields: ["descripcion", "oc"], // General search only in Description and OC
+    sort: "-created",
+    ...filters,
+    // Si es observador y tiene dependencia asignada, filtramos por ella
+    ...(restrictedDependencia ? { unidad_requirente_id: restrictedDependencia } : {}),
+    // Override with top search if present
+    numero_ordinario: debouncedOrdinario || filters.numero_ordinario,
+  };
+  const {
+    data: comprasData,
+    isFetching: loading,
+    error,
+  } = useQuery({
+    ...queryOf("compras", params),
+    queryFn: () => getCompras(params),
+    enabled: !authLoading,
+    placeholderData: keepPreviousData,
+  });
+  useLoadErrorToast(error, "Error al cargar compras");
 
   const handleFiltersChange = useCallback((newFilters: GetComprasParams) => {
     setFilters((prev) => {
@@ -204,7 +128,6 @@ export default function ComprasPage() {
       if (!hasChanged) return prev;
       return newFilters;
     });
-    setPage(1); // Reset to first page when filters change
   }, []);
 
   const userCanCreate = user ? canCreateCompra(user.role) : false;
@@ -362,7 +285,7 @@ export default function ComprasPage() {
         </div>
       </div>
 
-      {loading && !comprasData ? (
+      {(authLoading || loading) && !comprasData ? (
         <div className="flex items-center justify-center p-8">
           <div className="text-muted-foreground">Cargando compras...</div>
         </div>
@@ -378,7 +301,6 @@ export default function ComprasPage() {
             )}
             <ComprasTable
               compras={comprasData?.items || []}
-              onCompraUpdated={loadCompras}
               filters={filters}
               onFiltersChange={handleFiltersChange}
               currentUser={user}
@@ -436,7 +358,6 @@ export default function ComprasPage() {
           onOpenChange={setIsCreateDialogOpen}
           onSuccess={() => {
             setIsCreateDialogOpen(false);
-            loadCompras();
           }}
           currentUser={user}
         />

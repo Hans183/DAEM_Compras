@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, Loader2, Receipt, ShoppingCart } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -34,18 +35,15 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { useRequirentes, useSubvenciones, useUsers } from "@/hooks/queries/use-catalogs";
+import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
+import { queryOf } from "@/lib/query/collections";
 import { timeoutMessage } from "@/lib/requests/timeouts";
 import { sendInBackground } from "@/lib/send-in-background";
 import { cn } from "@/lib/utils";
 import { getAcciones } from "@/services/acciones.service";
 import { createCompra, getCompras, updateCompra } from "@/services/compras.service";
-import { getRequirentes } from "@/services/requirente.service";
-import { getSubvenciones } from "@/services/subvenciones.service";
-import { getUsers } from "@/services/users.service";
-import type { Accion } from "@/types/accion";
 import type { Compra, EstadoCompra } from "@/types/compra";
-import type { Requirente } from "@/types/requirente";
-import type { Subvencion } from "@/types/subvencion";
 import type { User } from "@/types/user";
 import { getAvailableEstados, getEditableFields, isFieldEditable } from "@/utils/permissions";
 
@@ -82,14 +80,8 @@ export function CompraDialog({
   isDuplicate,
 }: CompraDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [subvenciones, setSubvenciones] = useState<Subvencion[]>([]);
-  const [usuarios, setUsuarios] = useState<User[]>([]);
-  const [requirentes, setRequirentes] = useState<Requirente[]>([]);
-  const [acciones, setAcciones] = useState<Accion[]>([]);
   const [openRequirente, setOpenRequirente] = useState(false);
   const [openAccion, setOpenAccion] = useState(false);
-  const [_loadingData, setLoadingData] = useState(true);
-  const [_loadingAcciones, setLoadingAcciones] = useState(false);
   const [showDuplicateWarning, setShowDuplicateWarning] = useState(false);
   const [duplicateYear, setDuplicateYear] = useState<number | null>(null);
   const isEditing = !!compra;
@@ -146,32 +138,13 @@ export function CompraDialog({
     return editableFields.includes(fieldName as keyof CompraFormValues);
   };
 
-  // ... useEffect loadData ...
-
-  useEffect(() => {
-    const loadData = async () => {
-      // ... existing loadData logic ...
-      try {
-        const [subvencionesData, usuariosData, requirentesData] = await Promise.all([
-          getSubvenciones({ perPage: 100 }),
-          getUsers({ perPage: 100 }),
-          getRequirentes({ perPage: 100, sort: "+nombre" }),
-        ]);
-        setSubvenciones(subvencionesData.items);
-        setUsuarios(usuariosData.items);
-        setRequirentes(requirentesData.items);
-      } catch (error) {
-        console.error("Error loading data:", error);
-        toast.error(timeoutMessage(error) ?? "Error al cargar datos");
-      } finally {
-        setLoadingData(false);
-      }
-    };
-
-    if (open) {
-      loadData();
-    }
-  }, [open]);
+  const subvencionesQuery = useSubvenciones({ perPage: 100 }, open);
+  const usuariosQuery = useUsers({ perPage: 100 }, open);
+  const requirentesQuery = useRequirentes({ perPage: 100, sort: "+nombre" }, open);
+  const subvenciones = subvencionesQuery.data?.items ?? [];
+  const usuarios = usuariosQuery.data?.items ?? [];
+  const requirentes = requirentesQuery.data?.items ?? [];
+  useLoadErrorToast(subvencionesQuery.error ?? usuariosQuery.error ?? requirentesQuery.error, "Error al cargar datos");
 
   // Pre-seleccionar subvención SEP para usuarios SEP en nuevas compras
   useEffect(() => {
@@ -193,30 +166,12 @@ export function CompraDialog({
   // Watch for unidad_requirente to fetch related actions
   const selectedUnit = form.watch("unidad_requirente");
 
-  useEffect(() => {
-    const loadAcciones = async () => {
-      if (!selectedUnit) {
-        setAcciones([]);
-        return;
-      }
-      setLoadingAcciones(true);
-      try {
-        const result = await getAcciones({
-          establecimiento_filter: selectedUnit,
-          perPage: 200,
-        });
-        setAcciones(result.items);
-      } catch (error) {
-        console.error("Error loading acciones:", error);
-      } finally {
-        setLoadingAcciones(false);
-      }
-    };
-
-    if (open) {
-      loadAcciones();
-    }
-  }, [open, selectedUnit]);
+  const { data: accionesData } = useQuery({
+    ...queryOf("acciones", "unidad", selectedUnit),
+    queryFn: () => getAcciones({ establecimiento_filter: selectedUnit, perPage: 200 }),
+    enabled: open && !!selectedUnit,
+  });
+  const acciones = accionesData?.items ?? [];
 
   useEffect(() => {
     if (open) {

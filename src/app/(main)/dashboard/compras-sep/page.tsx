@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useSearchParams } from "next/navigation";
 
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AlertCircle, Loader2, X } from "lucide-react";
-import type { ListResult } from "pocketbase";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -21,50 +21,28 @@ import {
 } from "@/components/ui/pagination";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { useRequirentes, useSubvenciones } from "@/hooks/queries/use-catalogs";
+import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
 import { useAuth } from "@/hooks/use-auth";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePageFor } from "@/hooks/use-page-for";
 import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.client";
+import { queryOf } from "@/lib/query/collections";
 import { getCompras } from "@/services/compras.service";
-import { getRequirentes } from "@/services/requirentes.service";
-import { getSubvenciones } from "@/services/subvenciones.service";
-import type { Compra } from "@/types/compra";
-import type { Requirente } from "@/types/requirente";
 
 import { ComprasSepTable } from "./components/compras-sep-table";
-
-let cachedSepSubvencionId: string | null = null;
-let cachedSepEstablecimientos: Requirente[] | null = null;
-let cachedInitialComprasSep: ListResult<Compra> | null = null;
 
 export default function ComprasSepPage() {
   const { user } = useAuth();
   const searchParams = useSearchParams();
   const search = searchParams.get("search") || "";
 
-  const [data, setData] = useState<ListResult<Compra> | null>(search ? null : cachedInitialComprasSep);
-  const [loading, setLoading] = useState(search ? true : !cachedInitialComprasSep);
-  const [page, setPage] = useState(1);
-  const [sepSubvencionId, setSepSubvencionId] = useState<string | null>(cachedSepSubvencionId);
-  const [error, setError] = useState<string | null>(null);
-
   // States for filters
   const isObservador = user?.role.includes("Observador");
-  const [establecimientos, setEstablecimientos] = useState<Requirente[]>(cachedSepEstablecimientos ?? []);
   const [selectedEstablecimientoId, setSelectedEstablecimientoId] = useState<string>(
     isObservador ? user?.dependencia || "all" : "all",
   );
   const [ordinarioSearch, setOrdinarioSearch] = useState<string>("");
-  const [debouncedOrdinarioSearch, setDebouncedOrdinarioSearch] = useState<string>("");
-
-  // Debounce ordinarioSearch so it doesn't query on every keystroke
-  useEffect(() => {
-    if (ordinarioSearch === debouncedOrdinarioSearch) return;
-    const timer = setTimeout(() => {
-      setDebouncedOrdinarioSearch(ordinarioSearch);
-      setPage(1);
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [ordinarioSearch, debouncedOrdinarioSearch]);
-
   // States for column visibility
   const [showOC, setShowOC] = useState(true);
   const [showFacturas, setShowFacturas] = useState(true);
@@ -101,79 +79,44 @@ export default function ComprasSepPage() {
     }
   };
 
-  // Initial load: Find the "Ley SEP" subvencion ID using a robust search
-  useEffect(() => {
-    const findSepId = async () => {
-      if (cachedSepSubvencionId) return;
-      try {
-        const result = await getSubvenciones({ search: "SEP", perPage: 50 });
+  const sepSearch = useSubvenciones({ search: "SEP", perPage: 50 });
+  const foundSep = sepSearch.data?.items.find(
+    (s) => s.nombre.toLowerCase().includes("sep") || s.descripcion.toLowerCase().includes("sep"),
+  );
+  const sepSubvencionId = foundSep?.id;
+  const error = sepSearch.error
+    ? "Error al buscar la subvención SEP."
+    : sepSearch.data && !foundSep
+      ? "No se pudo encontrar la subvención 'Ley SEP'. Por favor verifique que exista en el sistema."
+      : null;
 
-        const foundSep = result.items.find(
-          (s) => s.nombre.toLowerCase().includes("sep") || s.descripcion.toLowerCase().includes("sep"),
-        );
+  const { data: establecimientosData } = useRequirentes({ perPage: 100, sort: "nombre", sep_filter: true });
+  const establecimientos = establecimientosData?.items ?? [];
 
-        if (foundSep) {
-          cachedSepSubvencionId = foundSep.id;
-          setSepSubvencionId(foundSep.id);
-        } else {
-          setError("No se pudo encontrar la subvención 'Ley SEP'. Por favor verifique que exista en el sistema.");
-          setLoading(false);
-        }
-      } catch (err) {
-        console.error("Error finding SEP subvencion:", err);
-        setError("Error al buscar la subvención SEP.");
-        setLoading(false);
-      }
-    };
-    findSepId();
+  const debouncedOrdinarioSearch = useDebouncedValue(ordinarioSearch, 350);
+  const activeSearch = debouncedOrdinarioSearch || search;
+  const [page, setPage] = usePageFor(`${activeSearch}|${selectedEstablecimientoId}`);
 
-    // Load establishments for filter
-    const loadEstablecimientos = async () => {
-      if (cachedSepEstablecimientos) return;
-      try {
-        const result = await getRequirentes({ perPage: 100, sort: "nombre", sep_filter: true });
-        cachedSepEstablecimientos = result.items;
-        setEstablecimientos(result.items);
-      } catch (err) {
-        console.error("Error loading establishments:", err);
-      }
-    };
-    loadEstablecimientos();
-  }, []);
-
-  const loadCompras = useCallback(async () => {
-    if (!sepSubvencionId) return;
-
-    setLoading(true);
-    try {
-      const activeSearch = debouncedOrdinarioSearch || search;
-      const isDefaultQuery = page === 1 && !activeSearch && selectedEstablecimientoId === "all";
-
-      const result = await getCompras({
-        page,
-        perPage: 30,
-        sort: "-created",
-        subvencion_filter: sepSubvencionId,
-        search: activeSearch,
-        unidad_requirente_id: selectedEstablecimientoId === "all" ? undefined : selectedEstablecimientoId,
-        expand: "unidad_requirente,ordenes_compra(compra),facturas(compra)",
-      });
-      if (isDefaultQuery) {
-        cachedInitialComprasSep = result;
-      }
-      setData(result);
-    } catch (err) {
-      console.error("Error loading compras:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, [page, sepSubvencionId, search, selectedEstablecimientoId, debouncedOrdinarioSearch]);
-
-  useEffect(() => {
-    if (sepSubvencionId) {
-      loadCompras();
-    }
-  }, [loadCompras, sepSubvencionId]);
+  const params = {
+    page,
+    perPage: 30,
+    sort: "-created",
+    subvencion_filter: sepSubvencionId,
+    search: activeSearch,
+    unidad_requirente_id: selectedEstablecimientoId === "all" ? undefined : selectedEstablecimientoId,
+    expand: "unidad_requirente,ordenes_compra(compra),facturas(compra)",
+  };
+  const {
+    data,
+    isFetching: loading,
+    error: loadError,
+  } = useQuery({
+    ...queryOf("compras", params),
+    queryFn: () => getCompras(params),
+    enabled: !!sepSubvencionId,
+    placeholderData: keepPreviousData,
+  });
+  useLoadErrorToast(loadError, "Error al cargar compras");
 
   if (error) {
     return (
@@ -188,7 +131,7 @@ export default function ComprasSepPage() {
   }
 
   // While searching for ID (initial state)
-  if (loading && !sepSubvencionId) {
+  if (!sepSubvencionId) {
     return (
       <div className="flex h-full items-center justify-center p-6">
         <Loader2 className="h-8 w-8 animate-spin" />
@@ -258,8 +201,6 @@ export default function ComprasSepPage() {
                 className="absolute right-0 top-0 h-full px-3 hover:bg-transparent"
                 onClick={() => {
                   setOrdinarioSearch("");
-                  setDebouncedOrdinarioSearch("");
-                  setPage(1);
                 }}
               >
                 <X className="h-4 w-4 text-muted-foreground" />
@@ -300,12 +241,7 @@ export default function ComprasSepPage() {
         </div>
       ) : (
         <>
-          <ComprasSepTable
-            data={data?.items || []}
-            onDataChanged={loadCompras}
-            showOC={showOC}
-            showFacturas={showFacturas}
-          />
+          <ComprasSepTable data={data?.items || []} showOC={showOC} showFacturas={showFacturas} />
 
           {data && data.totalPages > 1 && (
             <div className="mt-4 flex justify-center">

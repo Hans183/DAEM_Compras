@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import dynamic from "next/dynamic";
 
+import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, Edit } from "lucide-react";
 import { toast } from "sonner";
 
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { queryOf } from "@/lib/query/collections";
 import { timeoutMessage } from "@/lib/requests/timeouts";
 import { cn } from "@/lib/utils";
 import { getAcciones } from "@/services/acciones.service";
@@ -23,43 +25,28 @@ const EditSepCompraDialog = dynamic(() => import("./edit-sep-compra-dialog").the
   ssr: false,
 });
 
-let cachedSepAcciones: Accion[] | null = null;
-
 interface ComprasSepTableProps {
   data: Compra[];
-  onDataChanged: () => void;
+  onDataChanged?: () => void;
   showOC?: boolean;
   showFacturas?: boolean;
 }
 
 export function ComprasSepTable({ data, onDataChanged, showOC = true, showFacturas = true }: ComprasSepTableProps) {
-  const [acciones, setAcciones] = useState<Accion[]>(cachedSepAcciones ?? []);
-  const [_loadingAcciones, setLoadingAcciones] = useState(false);
   const [editingCompra, setEditingCompra] = useState<Compra | null>(null);
 
-  // Initial load of actions
-  useEffect(() => {
-    if (cachedSepAcciones) return;
-    const loadAcciones = async () => {
-      setLoadingAcciones(true);
-      try {
-        const result = await getAcciones({ perPage: 1000, sort: "nombre" });
-        cachedSepAcciones = result.items;
-        setAcciones(result.items);
-      } catch (error) {
-        console.error("Error loading acciones:", error);
-      } finally {
-        setLoadingAcciones(false);
-      }
-    };
-    loadAcciones();
-  }, []);
+  const { data: accionesData } = useQuery({
+    ...queryOf("acciones", "selector"),
+    queryFn: () => getAcciones({ perPage: 1000, sort: "nombre" }),
+    staleTime: 5 * 60_000,
+  });
+  const acciones = accionesData?.items ?? [];
 
   const handleActionChange = async (compraId: string, actionId: string) => {
     try {
       await updateCompra(compraId, { accion: actionId });
       toast.success("Acción asignada correctamente");
-      onDataChanged();
+      onDataChanged?.();
     } catch (error) {
       console.error("Error updating compra:", error);
       toast.error(timeoutMessage(error, { write: true }) ?? "Error al asignar la acción");
@@ -178,7 +165,7 @@ export function ComprasSepTable({ data, onDataChanged, showOC = true, showFactur
           compra={editingCompra}
           onSuccess={() => {
             // onDataChanged will refresh the table, which includes expanded OCs
-            onDataChanged();
+            onDataChanged?.();
           }}
         />
       )}

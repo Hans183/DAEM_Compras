@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus, Search } from "lucide-react";
-import type { ListResult } from "pocketbase";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,50 +15,32 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
+import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePageFor } from "@/hooks/use-page-for";
+import { queryOf } from "@/lib/query/collections";
 import { getRequirentes } from "@/services/requirentes.service";
-import type { Requirente } from "@/types/requirente";
 
 import { RequirenteDialog } from "./components/requirente-dialog";
 import { RequirentesTable } from "./components/requirentes-table";
 
 export default function RequirentesPage() {
-  const [requirentesData, setRequirentesData] = useState<ListResult<Requirente> | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const debouncedSearch = useDebouncedValue(search);
+  const [page, setPage] = usePageFor(debouncedSearch);
 
-  // Debounce search
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(search);
-      setPage(1);
-    }, 500);
-
-    return () => clearTimeout(timer);
-  }, [search]);
-
-  const loadRequirentes = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await getRequirentes({
-        page,
-        perPage: 30,
-        search: debouncedSearch,
-        sort: "-created",
-      });
-      setRequirentesData(data);
-    } catch (error) {
-      console.error("Error loading requirentes:", error);
-    } finally {
-      setLoading(false);
-    }
-  }, [page, debouncedSearch]);
-
-  useEffect(() => {
-    loadRequirentes();
-  }, [loadRequirentes]);
+  const params = { page, perPage: 30, search: debouncedSearch, sort: "-created" };
+  const {
+    data: requirentesData,
+    isPending: loading,
+    error,
+  } = useQuery({
+    ...queryOf("requirentes", params),
+    queryFn: () => getRequirentes(params),
+    placeholderData: keepPreviousData,
+  });
+  useLoadErrorToast(error, "Error al cargar unidades requirentes");
 
   return (
     <div className="flex flex-col gap-6 p-6">
@@ -91,7 +73,7 @@ export default function RequirentesPage() {
         </div>
       ) : (
         <>
-          <RequirentesTable requirentes={requirentesData?.items || []} onRequirenteUpdated={loadRequirentes} />
+          <RequirentesTable requirentes={requirentesData?.items || []} />
 
           {requirentesData && requirentesData.totalPages > 1 && (
             <Pagination>
@@ -142,10 +124,7 @@ export default function RequirentesPage() {
       <RequirenteDialog
         open={isCreateDialogOpen}
         onOpenChange={setIsCreateDialogOpen}
-        onSuccess={() => {
-          setIsCreateDialogOpen(false);
-          loadRequirentes();
-        }}
+        onSuccess={() => setIsCreateDialogOpen(false)}
       />
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
@@ -20,10 +20,10 @@ import {
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useRequirentes } from "@/hooks/queries/use-catalogs";
+import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
 import { timeoutMessage } from "@/lib/requests/timeouts";
-import { getRequirentes } from "@/services/requirentes.service";
 import { createRrhhSep, updateRrhhSep } from "@/services/rrhh-sep.service";
-import type { Requirente } from "@/types/requirente";
 import type { RrhhSep } from "@/types/rrhh-sep";
 import { MONTHS } from "@/types/rrhh-sep";
 
@@ -45,8 +45,6 @@ interface RrhhSepDialogProps {
 
 export function RrhhSepDialog({ open, onOpenChange, record, onSuccess }: RrhhSepDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [schools, setSchools] = useState<Requirente[]>([]);
-  const [loadingSchools, setLoadingSchools] = useState(false);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -58,26 +56,13 @@ export function RrhhSepDialog({ open, onOpenChange, record, onSuccess }: RrhhSep
     },
   });
 
-  const loadSchools = useCallback(async () => {
-    setLoadingSchools(true);
-    try {
-      // Fetch all active schools (high limit to get all)
-      const result = await getRequirentes({ perPage: 200, sort: "nombre", sep_filter: true });
-      // Filter only active ones if needed, though usually CRUD fetches all.
-      // Assuming we only want active ones for new records, but existing records might reference inactive ones?
-      // For simplicity, just list all.
-      setSchools(result.items);
-    } catch (error) {
-      console.error(error);
-      toast.error(timeoutMessage(error) ?? "Error al cargar escuelas");
-    } finally {
-      setLoadingSchools(false);
-    }
-  }, []);
+  const schoolsQuery = useRequirentes({ perPage: 200, sort: "nombre", sep_filter: true }, open);
+  const schools = schoolsQuery.data?.items ?? [];
+  const loadingSchools = schoolsQuery.isLoading;
+  useLoadErrorToast(schoolsQuery.error, "Error al cargar escuelas");
 
   useEffect(() => {
     if (open) {
-      loadSchools();
       if (record) {
         form.reset({
           mes: record.mes,
@@ -94,7 +79,7 @@ export function RrhhSepDialog({ open, onOpenChange, record, onSuccess }: RrhhSep
         });
       }
     }
-  }, [open, record, form, loadSchools]);
+  }, [open, record, form]);
 
   const onSubmit = async (values: FormValues) => {
     setIsSubmitting(true);

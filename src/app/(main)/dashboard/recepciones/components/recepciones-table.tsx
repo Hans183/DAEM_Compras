@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 
 import dynamic from "next/dynamic";
 
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import {
   Ban,
@@ -19,7 +20,6 @@ import {
   Search,
   X,
 } from "lucide-react";
-import type { ListResult } from "pocketbase";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -46,12 +46,15 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useRequirentes } from "@/hooks/queries/use-catalogs";
+import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePageFor } from "@/hooks/use-page-for";
+import { queryOf } from "@/lib/query/collections";
 import { timeoutMessage } from "@/lib/requests/timeouts";
 import { cn } from "@/lib/utils";
 import { getAllRecepciones, getRecepcionById, getRecepcionFileUrl } from "@/services/recepciones.service";
-import { getRequirentes } from "@/services/requirentes.service";
 import type { Recepcion } from "@/types/recepcion";
-import type { Requirente } from "@/types/requirente";
 import type { User } from "@/types/user";
 
 const CompraSheet = dynamic(() => import("../../compras/components/compra-sheet").then((m) => m.CompraSheet), {
@@ -65,152 +68,62 @@ const AnularRecepcionDialog = dynamic(() => import("./anular-recepcion-dialog").
   ssr: false,
 });
 
-// Cache en memoria de sesión para carga instantánea al volver a la vista
-let cachedRequirentes: Requirente[] | null = null;
-let cachedInitialRecepciones: ListResult<Recepcion> | null = null;
-
 interface RecepcionesTableProps {
   currentUser: User | null;
 }
 
 export function RecepcionesTable({ currentUser }: RecepcionesTableProps) {
-  const [recepcionesData, setRecepcionesData] = useState<ListResult<Recepcion> | null>(cachedInitialRecepciones);
-  const [isLoading, setIsLoading] = useState(!cachedInitialRecepciones);
-  const [page, setPage] = useState(1);
-
   // Filter inputs
   const [oficioInput, setOficioInput] = useState("");
-  const [debouncedOficio, setDebouncedOficio] = useState("");
 
   const [ocInput, setOcInput] = useState("");
-  const [debouncedOc, setDebouncedOc] = useState("");
 
   const [folioInput, setFolioInput] = useState("");
-  const [debouncedFolio, setDebouncedFolio] = useState("");
 
   const [documentoInput, setDocumentoInput] = useState("");
-  const [debouncedDocumento, setDebouncedDocumento] = useState("");
 
   const [unidadRequirenteId, setUnidadRequirenteId] = useState<string | undefined>(undefined);
   const [estadoFilter, setEstadoFilter] = useState<string>("all");
   const [filterDate, setFilterDate] = useState<Date | undefined>(undefined);
 
   // Requirentes combobox (se carga al abrir el selector para no competir con la carga inicial de la tabla)
-  const [requirentes, setRequirentes] = useState<Requirente[]>(cachedRequirentes ?? []);
-  const [loadingRequirentes, setLoadingRequirentes] = useState(false);
   const [openRequirenteCombobox, setOpenRequirenteCombobox] = useState(false);
+  const requirentesQuery = useRequirentes({ perPage: 500, sort: "nombre" }, openRequirenteCombobox);
+  const requirentes = requirentesQuery.data?.items ?? [];
+  const loadingRequirentes = requirentesQuery.isLoading;
 
   const [viewingRecepcion, setViewingRecepcion] = useState<Recepcion | null>(null);
   const [editingRecepcion, setEditingRecepcion] = useState<Recepcion | null>(null);
   const [cancelingRecepcion, setCancelingRecepcion] = useState<Recepcion | null>(null);
   const [loadingDetailId, setLoadingDetailId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!openRequirenteCombobox || cachedRequirentes) return;
-    let active = true;
-    const fetchRequirentesList = async () => {
-      setLoadingRequirentes(true);
-      try {
-        const result = await getRequirentes({ perPage: 500, sort: "nombre" });
-        cachedRequirentes = result.items;
-        if (active) setRequirentes(result.items);
-      } catch (error) {
-        console.error("Error loading requirentes:", error);
-      } finally {
-        if (active) setLoadingRequirentes(false);
-      }
-    };
-    fetchRequirentesList();
-    return () => {
-      active = false;
-    };
-  }, [openRequirenteCombobox]);
+  const debouncedOficio = useDebouncedValue(oficioInput, 350);
+  const debouncedOc = useDebouncedValue(ocInput, 350);
+  const debouncedFolio = useDebouncedValue(folioInput, 350);
+  const debouncedDocumento = useDebouncedValue(documentoInput, 350);
 
-  // Debounce text filters and reset to page 1 only when input changes
-  useEffect(() => {
-    if (oficioInput === debouncedOficio) return;
-    const timer = setTimeout(() => {
-      setDebouncedOficio(oficioInput);
-      setPage(1);
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [oficioInput, debouncedOficio]);
-
-  useEffect(() => {
-    if (ocInput === debouncedOc) return;
-    const timer = setTimeout(() => {
-      setDebouncedOc(ocInput);
-      setPage(1);
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [ocInput, debouncedOc]);
-
-  useEffect(() => {
-    if (folioInput === debouncedFolio) return;
-    const timer = setTimeout(() => {
-      setDebouncedFolio(folioInput);
-      setPage(1);
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [folioInput, debouncedFolio]);
-
-  useEffect(() => {
-    if (documentoInput === debouncedDocumento) return;
-    const timer = setTimeout(() => {
-      setDebouncedDocumento(documentoInput);
-      setPage(1);
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [documentoInput, debouncedDocumento]);
-
-  const fetchRecepciones = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const isDefaultQuery =
-        page === 1 &&
-        !debouncedOficio &&
-        !debouncedOc &&
-        !debouncedFolio &&
-        !unidadRequirenteId &&
-        !debouncedDocumento &&
-        estadoFilter === "all" &&
-        !filterDate;
-
-      const result = await getAllRecepciones({
-        page,
-        perPage: 20,
-        numero_ordinario: debouncedOficio,
-        oc: debouncedOc,
-        folio: debouncedFolio,
-        unidad_requirente_id: unidadRequirenteId,
-        documento_numero: debouncedDocumento,
-        estado: estadoFilter === "all" ? undefined : estadoFilter,
-        fecha_recepcion: filterDate ? format(filterDate, "yyyy-MM-dd") : undefined,
-      });
-      if (isDefaultQuery) {
-        cachedInitialRecepciones = result;
-      }
-      setRecepcionesData(result);
-    } catch (error) {
-      console.error(error);
-      toast.error(timeoutMessage(error) ?? "Error al cargar recepciones");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [
-    page,
-    debouncedOficio,
-    debouncedOc,
-    debouncedFolio,
-    unidadRequirenteId,
-    debouncedDocumento,
-    estadoFilter,
-    filterDate,
-  ]);
-
-  useEffect(() => {
-    fetchRecepciones();
-  }, [fetchRecepciones]);
+  const filters = {
+    perPage: 20,
+    numero_ordinario: debouncedOficio,
+    oc: debouncedOc,
+    folio: debouncedFolio,
+    unidad_requirente_id: unidadRequirenteId,
+    documento_numero: debouncedDocumento,
+    estado: estadoFilter === "all" ? undefined : estadoFilter,
+    fecha_recepcion: filterDate ? format(filterDate, "yyyy-MM-dd") : undefined,
+  };
+  const [page, setPage] = usePageFor(JSON.stringify(filters));
+  const params = { ...filters, page };
+  const {
+    data: recepcionesData,
+    isFetching: isLoading,
+    error,
+  } = useQuery({
+    ...queryOf("recepciones", params),
+    queryFn: () => getAllRecepciones(params),
+    placeholderData: keepPreviousData,
+  });
+  useLoadErrorToast(error, "Error al cargar recepciones");
 
   const handleViewRecepcion = async (recepcion: Recepcion) => {
     setLoadingDetailId(recepcion.id);
@@ -239,7 +152,6 @@ export function RecepcionesTable({ currentUser }: RecepcionesTableProps) {
   };
 
   const handleSuccess = () => {
-    fetchRecepciones();
     setCancelingRecepcion(null);
   };
 
@@ -255,13 +167,9 @@ export function RecepcionesTable({ currentUser }: RecepcionesTableProps) {
 
   const clearAllFilters = () => {
     setOficioInput("");
-    setDebouncedOficio("");
     setOcInput("");
-    setDebouncedOc("");
     setFolioInput("");
-    setDebouncedFolio("");
     setDocumentoInput("");
-    setDebouncedDocumento("");
     setUnidadRequirenteId(undefined);
     setEstadoFilter("all");
     setFilterDate(undefined);

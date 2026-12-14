@@ -20,10 +20,9 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { useRequirentes } from "@/hooks/queries/use-catalogs";
 import { timeoutMessage } from "@/lib/requests/timeouts";
-import { getRequirentes } from "@/services/requirentes.service";
 import { createUser, updateUser } from "@/services/users.service";
-import type { Requirente } from "@/types/requirente";
 import type { User, UserRole } from "@/types/user";
 
 import { createUserSchema, type UserFormValues, userFormSchema } from "../schemas/user-form.schema";
@@ -39,24 +38,10 @@ const ROLES = ["Comprador", "Observador", "SEP", "Bodega", "Encargado compras", 
 
 export function UserDialog({ user, open, onOpenChange, onSuccess }: UserDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [requirentes, setRequirentes] = useState<Requirente[]>([]);
   const isEditing = !!user;
 
-  useEffect(() => {
-    const fetchRequirentes = async () => {
-      try {
-        // Fetch all requirentes sorted by name
-        const result = await getRequirentes({ perPage: 100, sort: "nombre", active_filter: true });
-        setRequirentes(result.items);
-      } catch (error) {
-        console.error("Error fetching requirentes:", error);
-      }
-    };
-
-    if (open) {
-      fetchRequirentes();
-    }
-  }, [open]);
+  const { data: requirentesData } = useRequirentes({ perPage: 100, sort: "nombre", active_filter: true }, open);
+  const requirentes = requirentesData?.items ?? [];
 
   const form = useForm<UserFormValues>({
     resolver: zodResolver(isEditing ? userFormSchema : createUserSchema),

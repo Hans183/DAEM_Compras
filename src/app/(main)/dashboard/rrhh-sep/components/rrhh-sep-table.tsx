@@ -14,7 +14,7 @@ import { RrhhSepDialog } from "./rrhh-sep-dialog";
 
 interface RrhhSepTableProps {
   data: RrhhSep[];
-  onDataChanged: () => void;
+  onDataChanged?: () => void;
   isReadOnly?: boolean;
 }
 
@@ -103,7 +103,7 @@ export function RrhhSepTable({ data, onDataChanged, isReadOnly }: RrhhSepTablePr
           if (!open) setEditingRecord(undefined);
         }}
         record={editingRecord}
-        onSuccess={onDataChanged}
+        onSuccess={() => onDataChanged?.()}
       />
 
       {deletingRecord && (
@@ -114,7 +114,7 @@ export function RrhhSepTable({ data, onDataChanged, isReadOnly }: RrhhSepTablePr
             if (!open) setDeletingRecord(undefined);
           }}
           record={deletingRecord}
-          onSuccess={onDataChanged}
+          onSuccess={() => onDataChanged?.()}
         />
       )}
     </>

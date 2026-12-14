@@ -28,7 +28,7 @@ interface AccionesTableProps {
   data: Accion[];
   usageMap: Record<string, number>;
   allCompras: Compra[];
-  onDataChanged: () => void;
+  onDataChanged?: () => void;
   isReadOnly?: boolean;
 }
 
@@ -260,7 +260,7 @@ export function AccionesTable({ data, usageMap, allCompras, onDataChanged, isRea
         accionToEdit={editingAccion}
         onSuccess={() => {
           setEditingAccion(null);
-          onDataChanged();
+          onDataChanged?.();
         }}
       />
 
@@ -270,7 +270,7 @@ export function AccionesTable({ data, usageMap, allCompras, onDataChanged, isRea
         accion={deletingAccion}
         onSuccess={() => {
           setDeletingAccion(null);
-          onDataChanged();
+          onDataChanged?.();
         }}
       />
 
@@ -281,7 +281,7 @@ export function AccionesTable({ data, usageMap, allCompras, onDataChanged, isRea
           accion={addingSepTo}
           onSuccess={() => {
             setAddingSepTo(null);
-            onDataChanged();
+            onDataChanged?.();
           }}
         />
       )}
@@ -294,7 +294,7 @@ export function AccionesTable({ data, usageMap, allCompras, onDataChanged, isRea
           currentUser={currentUser}
           onSuccess={() => {
             setEditingCompra(null);
-            onDataChanged();
+            onDataChanged?.();
           }}
         />
       )}
@@ -306,7 +306,7 @@ export function AccionesTable({ data, usageMap, allCompras, onDataChanged, isRea
           compra={deletingCompra}
           onSuccess={() => {
             setDeletingCompra(null);
-            onDataChanged();
+            onDataChanged?.();
           }}
         />
       )}

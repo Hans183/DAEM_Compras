@@ -14,7 +14,7 @@ import type { IngresoMensualSep } from "@/types/ingreso-mensual-sep";
 interface IngresosMensualesSepTableProps {
   data: IngresoMensualSep[];
   onEdit: (ingreso: IngresoMensualSep) => void;
-  onRefresh: () => void;
+  onRefresh?: () => void;
   sort: string;
   onSort: (field: string) => void;
   isReadOnly?: boolean;
@@ -34,7 +34,7 @@ export function IngresosMensualesSepTable({
     try {
       await deleteIngresoMensualSep(id);
       toast.success("Ingreso eliminado correctamente");
-      onRefresh();
+      onRefresh?.();
     } catch (error) {
       console.error("Error deleting registro:", error);
       toast.error(timeoutMessage(error, { write: true }) ?? "Error al eliminar el ingreso");

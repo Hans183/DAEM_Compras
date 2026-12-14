@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus, Search } from "lucide-react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,47 +16,34 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
-import { timeoutMessage } from "@/lib/requests/timeouts";
+import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePageFor } from "@/hooks/use-page-for";
+import { queryOf } from "@/lib/query/collections";
 import { getUsers } from "@/services/users.service";
-import type { User } from "@/types/user";
 
 import { UserDialog } from "./components/user-dialog";
 import { UsersTable } from "./components/users-table";
 
 export default function UsersPage() {
-  const [users, setUsers] = useState<User[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const debouncedSearch = useDebouncedValue(search);
+  const [currentPage, setCurrentPage] = usePageFor(debouncedSearch);
 
-  const loadUsers = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const result = await getUsers({
-        page: currentPage,
-        perPage: 10,
-        search,
-      });
-      setUsers(result.items);
-      setTotalPages(result.totalPages);
-    } catch (error) {
-      console.error("Error loading users:", error);
-      toast.error(timeoutMessage(error) ?? "Error al cargar usuarios");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [currentPage, search]);
-
-  useEffect(() => {
-    loadUsers();
-  }, [loadUsers]);
-
-  const handleSearchChange = (value: string) => {
-    setSearch(value);
-    setCurrentPage(1); // Reset to first page on search
-  };
+  const params = { page: currentPage, perPage: 10, search: debouncedSearch };
+  const {
+    data,
+    isPending: isLoading,
+    error,
+  } = useQuery({
+    ...queryOf("users", params),
+    queryFn: () => getUsers(params),
+    placeholderData: keepPreviousData,
+  });
+  useLoadErrorToast(error, "Error al cargar usuarios");
+  const users = data?.items ?? [];
+  const totalPages = data?.totalPages ?? 1;
 
   return (
     <div className="space-y-6">
@@ -78,7 +65,7 @@ export default function UsersPage() {
             placeholder="Buscar por nombre o email..."
             className="pl-8"
             value={search}
-            onChange={(e) => handleSearchChange(e.target.value)}
+            onChange={(e) => setSearch(e.target.value)}
           />
         </div>
       </div>
@@ -89,7 +76,7 @@ export default function UsersPage() {
         </div>
       ) : (
         <>
-          <UsersTable users={users} onUserUpdated={loadUsers} />
+          <UsersTable users={users} />
 
           {totalPages > 1 && (
             <Pagination>
@@ -141,10 +128,7 @@ export default function UsersPage() {
       <UserDialog
         open={showCreateDialog}
         onOpenChange={setShowCreateDialog}
-        onSuccess={() => {
-          setShowCreateDialog(false);
-          loadUsers();
-        }}
+        onSuccess={() => setShowCreateDialog(false)}
       />
     </div>
   );

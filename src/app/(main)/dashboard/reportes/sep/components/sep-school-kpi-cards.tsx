@@ -3,7 +3,6 @@
 import {
   ArrowDownRight,
   ArrowUpRight,
-  Banknote,
   BookOpen,
   DollarSign,
   FileCheck2,

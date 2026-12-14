@@ -1,22 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 
+import { useQuery } from "@tanstack/react-query";
 import { FileSpreadsheet, Loader2, Plus, Wallet } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useRequirentes } from "@/hooks/queries/use-catalogs";
+import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
 import { useAuth } from "@/hooks/use-auth";
+import { queryOf } from "@/lib/query/collections";
 import { formatCurrency } from "@/lib/utils";
 import { getIngresosMensualesSep } from "@/services/ingresos-mensuales-sep.service";
-import { getRequirentes } from "@/services/requirentes.service";
 import type { IngresoMensualSep, Mes } from "@/types/ingreso-mensual-sep";
 import type { Requirente } from "@/types/requirente";
 
 import { IngresoMensualSepDialog } from "./components/ingreso-mensual-sep-dialog";
 import { IngresosMensualesSepTable } from "./components/ingresos-mensuales-sep-table";
-
-let cachedIngresosRequirentes: Requirente[] | null = null;
 
 const MESES: Mes[] = [
   "Saldo Inicial",
@@ -62,12 +63,6 @@ const CUSTOM_ORDER = [
 
 export default function IngresosSepPage() {
   const { user } = useAuth();
-  const [data, setData] = useState<{
-    items: IngresoMensualSep[];
-    totalItems: number;
-    totalPages: number;
-  } | null>(null);
-  const [loading, setLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedIngreso, setSelectedIngreso] = useState<IngresoMensualSep | null>(null);
   const [sort, setSort] = useState("requirente.nombre");
@@ -78,91 +73,81 @@ export default function IngresosSepPage() {
   const [selectedMes, setSelectedMes] = useState<Mes | "all">(MESES[currentMonthIndex + 1]);
   const [selectedAnio, setSelectedAnio] = useState<number>(currentYear);
 
-  const loadIngresos = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [reqResult, result] = await Promise.all([
-        cachedIngresosRequirentes
-          ? Promise.resolve({ items: cachedIngresosRequirentes })
-          : getRequirentes({ perPage: 200, sort: "nombre", sep_filter: true }),
-        getIngresosMensualesSep({
-          page: 1,
-          perPage: 500, // Fetch all to merge
-          sort,
-          mes: selectedMes === "all" ? undefined : selectedMes,
-          anio: selectedAnio,
-        }),
-      ]);
+  const requirentesQuery = useRequirentes({ perPage: 200, sort: "nombre", sep_filter: true });
+  const params = {
+    page: 1,
+    perPage: 500, // Fetch all to merge
+    sort,
+    mes: selectedMes === "all" ? undefined : selectedMes,
+    anio: selectedAnio,
+  };
+  const ingresosQuery = useQuery({
+    ...queryOf("ingresos-sep", params),
+    queryFn: () => getIngresosMensualesSep(params),
+  });
+  useLoadErrorToast(requirentesQuery.error ?? ingresosQuery.error, "Error al cargar ingresos");
+  const loading = requirentesQuery.isFetching || ingresosQuery.isFetching;
 
-      cachedIngresosRequirentes = reqResult.items;
+  const buildData = (requirentes: Requirente[], result: { items: IngresoMensualSep[] }) => {
+    const getOrderIndex = (name: string) => {
+      const lowerName = name.toLowerCase();
+      const targetIndex = CUSTOM_ORDER.findIndex((ordered) => {
+        const lowerOrdered = ordered.toLowerCase().replace(/\./g, "");
+        const cleanName = lowerName.replace(/\./g, "");
 
-      const getOrderIndex = (name: string) => {
-        const lowerName = name.toLowerCase();
-        const targetIndex = CUSTOM_ORDER.findIndex((ordered) => {
-          const lowerOrdered = ordered.toLowerCase().replace(/\./g, "");
-          const cleanName = lowerName.replace(/\./g, "");
+        if (cleanName.includes(lowerOrdered) || lowerOrdered.includes(cleanName)) return true;
 
-          if (cleanName.includes(lowerOrdered) || lowerOrdered.includes(cleanName)) return true;
+        const acronym = lowerOrdered.split(" ").pop() || "";
+        if (acronym.length >= 3 && cleanName.includes(acronym)) return true;
 
-          const acronym = lowerOrdered.split(" ").pop() || "";
-          if (acronym.length >= 3 && cleanName.includes(acronym)) return true;
-
-          return false;
-        });
-        return targetIndex === -1 ? 999 : targetIndex;
-      };
-
-      const sortedRequirentes = [...reqResult.items]
-        .filter((req) => {
-          if (user?.role.includes("Observador")) {
-            return req.id === user.dependencia;
-          }
-          return true;
-        })
-        .sort((a, b) => getOrderIndex(a.nombre) - getOrderIndex(b.nombre));
-
-      // Merge sortedRequirentes with result.items
-      const mergedItems: IngresoMensualSep[] = sortedRequirentes.map((req) => {
-        const existing = result.items.find((item) => item.requirente === req.id);
-        if (existing) return existing;
-
-        // Return a placeholder for missing ones
-        return {
-          id: `new-${req.id}`,
-          requirente: req.id,
-          mes: selectedMes === "all" ? "Enero" : selectedMes,
-          anio: selectedAnio,
-          prioritarios: 0,
-          preferentes: 0,
-          prio_10: 0,
-          pref_10: 0,
-          prio_reflejar: 0,
-          pref_reflejar: 0,
-          total_reflejar: 0,
-          expand: { requirente: req },
-          created: "",
-          updated: "",
-          collectionId: "",
-          collectionName: "",
-        } as IngresoMensualSep;
+        return false;
       });
+      return targetIndex === -1 ? 999 : targetIndex;
+    };
 
-      setData({
-        items: mergedItems,
-        totalItems: mergedItems.length,
-        totalPages: 1,
-      });
-    } catch (err) {
-      const error = err as Error;
-      console.error("Error loading ingresos:", error);
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedMes, selectedAnio, sort, user?.dependencia, user?.role]);
+    const sortedRequirentes = [...requirentes]
+      .filter((req) => {
+        if (user?.role.includes("Observador")) {
+          return req.id === user.dependencia;
+        }
+        return true;
+      })
+      .sort((a, b) => getOrderIndex(a.nombre) - getOrderIndex(b.nombre));
 
-  useEffect(() => {
-    loadIngresos();
-  }, [loadIngresos]);
+    // Merge sortedRequirentes with result.items
+    const mergedItems: IngresoMensualSep[] = sortedRequirentes.map((req) => {
+      const existing = result.items.find((item) => item.requirente === req.id);
+      if (existing) return existing;
+
+      // Return a placeholder for missing ones
+      return {
+        id: `new-${req.id}`,
+        requirente: req.id,
+        mes: selectedMes === "all" ? "Enero" : selectedMes,
+        anio: selectedAnio,
+        prioritarios: 0,
+        preferentes: 0,
+        prio_10: 0,
+        pref_10: 0,
+        prio_reflejar: 0,
+        pref_reflejar: 0,
+        total_reflejar: 0,
+        expand: { requirente: req },
+        created: "",
+        updated: "",
+        collectionId: "",
+        collectionName: "",
+      } as IngresoMensualSep;
+    });
+
+    return {
+      items: mergedItems,
+      totalItems: mergedItems.length,
+      totalPages: 1,
+    };
+  };
+  const data =
+    requirentesQuery.data && ingresosQuery.data ? buildData(requirentesQuery.data.items, ingresosQuery.data) : null;
 
   const handleSort = (field: string) => {
     if (sort === field) {
@@ -343,7 +328,6 @@ export default function IngresosSepPage() {
           <IngresosMensualesSepTable
             data={data?.items || []}
             onEdit={handleEdit}
-            onRefresh={loadIngresos}
             sort={sort}
             onSort={handleSort}
             isReadOnly={user?.role.includes("Observador")}
@@ -355,7 +339,7 @@ export default function IngresosSepPage() {
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
         ingreso={selectedIngreso}
-        onSuccess={loadIngresos}
+        onSuccess={() => setIsDialogOpen(false)}
       />
     </div>
   );

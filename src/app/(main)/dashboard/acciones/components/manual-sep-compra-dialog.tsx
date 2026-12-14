@@ -20,16 +20,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { AuthContext } from "@/contexts/auth-context";
+import { useRequirentes, useSubvenciones } from "@/hooks/queries/use-catalogs";
+import { useLoadErrorToast } from "@/hooks/queries/use-load-error-toast";
 import pb from "@/lib/pocketbase";
 import { timeoutMessage } from "@/lib/requests/timeouts";
 import { cn } from "@/lib/utils";
 import { createCompra } from "@/services/compras.service";
 import { createFactura } from "@/services/facturas.service";
 import { createOrdenCompra } from "@/services/ordenes-compra.service";
-import { getRequirentes } from "@/services/requirentes.service";
-import { getSubvenciones } from "@/services/subvenciones.service";
 import type { Accion } from "@/types/accion";
-import type { Requirente } from "@/types/requirente";
 
 const formSchema = z.object({
   descripcion: z.string().min(1, "La descripción es requerida"),
@@ -71,9 +70,6 @@ interface ManualSepCompraDialogProps {
 
 export function ManualSepCompraDialog({ open, onOpenChange, onSuccess, accion }: ManualSepCompraDialogProps) {
   const [isSaving, setIsSaving] = useState(false);
-  const [requirentes, setRequirentes] = useState<Requirente[]>([]);
-  const [sepSubvencionId, setSepSubvencionId] = useState<string | null>(null);
-  const [loadingInitial, setLoadingInitial] = useState(false);
   const authContext = useContext(AuthContext);
   const user = authContext?.user;
   const isSep = user?.role.includes("SEP");
@@ -110,36 +106,23 @@ export function ManualSepCompraDialog({ open, onOpenChange, onSuccess, accion }:
     name: "facturas",
   });
 
+  const requirentesQuery = useRequirentes({ perPage: 500, sort: "nombre", sep_filter: true }, open);
+  const sepQuery = useSubvenciones({ search: "SEP", perPage: 50 }, open);
+  const requirentes = requirentesQuery.data?.items ?? [];
+  const foundSep = sepQuery.data?.items.find(
+    (s) => s.nombre.toLowerCase().includes("sep") || s.descripcion?.toLowerCase().includes("sep"),
+  );
+  const sepSubvencionId = foundSep?.id;
+  const loadingInitial = requirentesQuery.isLoading || sepQuery.isLoading;
+  useLoadErrorToast(requirentesQuery.error ?? sepQuery.error, "Error al cargar datos iniciales");
+
+  const sepMissing = open && !!sepQuery.data && !foundSep;
   useEffect(() => {
-    const loadInitialData = async () => {
-      setLoadingInitial(true);
-      try {
-        const [reqsResult, subsResult] = await Promise.all([
-          getRequirentes({ perPage: 500, sort: "nombre", sep_filter: true }),
-          getSubvenciones({ search: "SEP", perPage: 50 }),
-        ]);
+    if (sepMissing) toast.error("No se encontró la subvención 'Ley SEP'");
+  }, [sepMissing]);
 
-        setRequirentes(reqsResult.items);
-
-        const foundSep = subsResult.items.find(
-          (s: any) => s.nombre.toLowerCase().includes("sep") || s.descripcion?.toLowerCase().includes("sep"),
-        );
-
-        if (foundSep) {
-          setSepSubvencionId(foundSep.id);
-        } else {
-          toast.error("No se encontró la subvención 'Ley SEP'");
-        }
-      } catch (error) {
-        console.error("Error loading initial data:", error);
-        toast.error(timeoutMessage(error) ?? "Error al cargar datos iniciales");
-      } finally {
-        setLoadingInitial(false);
-      }
-    };
-
+  useEffect(() => {
     if (open) {
-      loadInitialData();
       form.reset({
         descripcion: "",
         numero_ordinario: 0,

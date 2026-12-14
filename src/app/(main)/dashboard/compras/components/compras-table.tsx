@@ -35,10 +35,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useUsers } from "@/hooks/queries/use-catalogs";
 import { cn } from "@/lib/utils";
 import { getCompraFileUrl } from "@/services/compras.service";
 import { getOrdenCompraFileUrl } from "@/services/ordenes-compra.service";
-import { getUserAvatarUrl, getUsers } from "@/services/users.service";
+import { getUserAvatarUrl } from "@/services/users.service";
 import type { Compra, GetComprasParams } from "@/types/compra";
 import { ESTADOS_COMPRA } from "@/types/compra";
 import type { User } from "@/types/user";
@@ -59,11 +60,9 @@ const DeleteCompraDialog = dynamic(() => import("./delete-compra-dialog").then((
 });
 
 // Caché en memoria de compradores para evitar recargas repetidas
-let cachedBuyers: User[] | null = null;
-
 interface ComprasTableProps {
   compras: Compra[];
-  onCompraUpdated: () => void;
+  onCompraUpdated?: () => void;
   filters: GetComprasParams;
   onFiltersChange: (filters: GetComprasParams) => void;
   currentUser: User | null;
@@ -114,22 +113,8 @@ export function ComprasTable({
   const [cancelingCompra, setCancelingCompra] = useState<Compra | null>(null);
   const [duplicatingCompra, setDuplicatingCompra] = useState<Compra | null>(null);
   const [viewingCompra, setViewingCompra] = useState<Compra | null>(null);
-  const [buyers, setBuyers] = useState<User[]>(cachedBuyers ?? []);
-
-  useEffect(() => {
-    if (cachedBuyers) return;
-    const fetchBuyers = async () => {
-      try {
-        const result = await getUsers({ perPage: 100 });
-        const filteredBuyers = result.items.filter((u) => u.role.includes("Comprador"));
-        cachedBuyers = filteredBuyers;
-        setBuyers(filteredBuyers);
-      } catch (error) {
-        console.error("Error fetching buyers:", error);
-      }
-    };
-    fetchBuyers();
-  }, []);
+  const { data: usersData } = useUsers({ perPage: 100 });
+  const buyers = usersData?.items.filter((u) => u.role.includes("Comprador")) ?? [];
 
   const getEstadoColor = (estado: string) => {
     switch (estado) {
@@ -553,7 +538,7 @@ export function ComprasTable({
           onOpenChange={(open) => !open && setEditingCompra(null)}
           onSuccess={() => {
             setEditingCompra(null);
-            onCompraUpdated();
+            onCompraUpdated?.();
           }}
           currentUser={currentUser}
         />
@@ -566,7 +551,7 @@ export function ComprasTable({
           onOpenChange={(open) => !open && setDeletingCompra(null)}
           onSuccess={() => {
             setDeletingCompra(null);
-            onCompraUpdated();
+            onCompraUpdated?.();
           }}
         />
       )}
@@ -578,7 +563,7 @@ export function ComprasTable({
           onOpenChange={(open) => !open && setCancelingCompra(null)}
           onSuccess={() => {
             setCancelingCompra(null);
-            onCompraUpdated();
+            onCompraUpdated?.();
           }}
           currentUser={currentUser}
         />
@@ -592,7 +577,7 @@ export function ComprasTable({
           onOpenChange={(open) => !open && setDuplicatingCompra(null)}
           onSuccess={() => {
             setDuplicatingCompra(null);
-            onCompraUpdated();
+            onCompraUpdated?.();
           }}
           currentUser={currentUser}
         />
