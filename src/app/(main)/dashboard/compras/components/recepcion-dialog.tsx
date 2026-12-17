@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { format, parseISO } from "date-fns";
+import { format } from "date-fns";
 import { ClipboardPaste, Loader2, Plus, Trash2 } from "lucide-react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -26,6 +26,7 @@ import { createRecepcion, updateRecepcion } from "@/services/recepciones.service
 import type { Compra } from "@/types/compra";
 import type { Recepcion } from "@/types/recepcion";
 import type { User } from "@/types/user";
+import { parseToLocalDate } from "@/utils/date-utils";
 
 const recepcionSchema = z.object({
   fecha_recepcion: z.string().min(1, "La fecha es requerida"),
@@ -85,7 +86,7 @@ export function RecepcionDialog({
       // Populate form with initial data
       form.reset({
         fecha_recepcion: initialData.fecha_recepcion
-          ? format(parseISO(initialData.fecha_recepcion), "yyyy-MM-dd")
+          ? format(parseToLocalDate(initialData.fecha_recepcion) || new Date(), "yyyy-MM-dd")
           : new Date().toISOString().split("T")[0],
         orden_compra: initialData.orden_compra || "",
         documento_tipo: initialData.documento_tipo,
@@ -338,7 +339,7 @@ export function RecepcionDialog({
                           <SelectContent>
                             {compra.expand?.["ordenes_compra(compra)"]?.map((oc) => (
                               <SelectItem key={oc.id} value={oc.id}>
-                                {oc.oc} ({format(parseISO(oc.oc_fecha), "dd/MM/yyyy")})
+                                {oc.oc} ({format(parseToLocalDate(oc.oc_fecha) || new Date(), "dd/MM/yyyy")})
                               </SelectItem>
                             ))}
                           </SelectContent>

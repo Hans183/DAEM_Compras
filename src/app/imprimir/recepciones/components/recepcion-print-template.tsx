@@ -1,9 +1,10 @@
 "use client";
 
-import { format, parseISO } from "date-fns";
+import { format } from "date-fns";
 import { es } from "date-fns/locale";
 
 import type { Recepcion } from "@/types/recepcion";
+import { parseToLocalDate } from "@/utils/date-utils";
 
 interface RecepcionPrintTemplateProps {
   recepcion: Recepcion;
@@ -41,7 +42,7 @@ export function RecepcionPrintTemplate({ recepcion, label }: RecepcionPrintTempl
             <p className="whitespace-nowrap font-bold text-red-600 text-sm uppercase tracking-wider">{label}</p>
           </div>
           <p className="whitespace-nowrap font-medium">
-            Fecha: {format(parseISO(recepcion.fecha_recepcion), "dd 'de' MMMM 'de' yyyy", { locale: es })}
+            Fecha: {format(parseToLocalDate(recepcion.fecha_recepcion)!, "dd 'de' MMMM 'de' yyyy", { locale: es })}
           </p>
         </div>
       </div>
@@ -61,7 +62,7 @@ export function RecepcionPrintTemplate({ recepcion, label }: RecepcionPrintTempl
             <p className="font-medium">{recepcion.expand?.orden_compra?.oc || "No Asociada"}</p>
             {recepcion.expand?.orden_compra?.oc_fecha && (
               <p className="font-bold text-gray-500 text-xs uppercase">
-                {format(parseISO(recepcion.expand.orden_compra.oc_fecha), "dd/MM/yyyy")}
+                {format(parseToLocalDate(recepcion.expand.orden_compra.oc_fecha)!, "dd/MM/yyyy")}
               </p>
             )}
           </div>
